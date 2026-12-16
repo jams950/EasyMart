@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, Archive, ArchiveRestore, Boxes, ClipboardList, Edit, FileUp, ImagePlus, Minus, Package, Plus, RefreshCw, Search, ShoppingBag, Store as StoreIcon, TrendingUp, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Archive, ArchiveRestore, Boxes, ClipboardList, Edit, FileUp, ImagePlus, Minus, Package, Phone, Plus, RefreshCw, Search, ShoppingBag, Store as StoreIcon, TrendingUp, Upload, Wallet } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { analytics, api, catalog, errorMessage, get, inventory, orders, patch, post } from "@/services/api";
 import type { InventoryItem, Listing, Order, Paged } from "@/types";
@@ -68,12 +68,12 @@ export function BusinessOverview() {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><div><CardTitle>Last 7 days</CardTitle><p className="num text-sm text-slate-500">{formatPeso(kpi.data?.last_7_days.revenue ?? 0)} revenue · {kpi.data?.last_7_days.orders ?? 0} orders</p></div></CardHeader>
-          <CardContent className="h-64">{kpi.data && <RevenueChart data={kpi.data.series} />}</CardContent>
+          <CardContent className="h-64">{kpi.isLoading ? <Skeleton className="h-full w-full rounded-lg" /> : kpi.error ? <ErrorState message={errorMessage(kpi.error)} /> : kpi.data?.series.some((d) => d.revenue > 0 || d.orders > 0) ? <RevenueChart data={kpi.data.series} /> : <EmptyState icon={TrendingUp} title="No sales in the last 7 days" description="Completed orders will chart here." />}</CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>Low stock</CardTitle><Button variant="link" size="sm" asChild><Link to={`${base}/inventory`}>Inventory</Link></Button></CardHeader>
-          {low.data?.length ? <div className="divide-y divide-slate-100">{low.data.slice(0, 6).map((i) => (
-            <div key={i.id} className="flex items-center justify-between px-5 py-3 text-sm"><span className="truncate text-navy">{i.product_name}</span><Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="num">{i.available_quantity} left</Badge></div>
+          {low.isLoading ? <TableSkeleton rows={3} /> : low.data?.length ? <div className="divide-y divide-slate-100">{low.data.slice(0, 6).map((i) => (
+            <div key={i.id} className="flex items-center justify-between px-5 py-3 text-sm"><span className="mr-3 truncate text-navy">{i.product_name}</span><Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="num">{i.available_quantity} left</Badge></div>
           ))}</div> : <EmptyState icon={Boxes} title="Stock levels look good" />}
         </Card>
       </div>
@@ -270,6 +270,11 @@ function InventoryInner({ storeId }: { storeId: number }) {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["inventory"] }); toast.success("Inventory updated"); setAdj(null); setQty(""); setReason(""); },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const qtyNum = qty === "" ? null : Number(qty);
+  const cur = adj?.item.available_quantity ?? 0;
+  const after = qtyNum == null || !Number.isFinite(qtyNum) ? null : adj?.type === "stock_in" ? cur + qtyNum : adj?.type === "stock_out" ? cur - qtyNum : qtyNum;
+  const qtyError = qtyNum == null ? null : !Number.isInteger(qtyNum) || qtyNum < 0 ? "Enter a whole number." : adj?.type !== "adjustment" && qtyNum === 0 ? "Enter at least 1." : after != null && after < 0 ? `Only ${cur} available.` : null;
+  const closeAdj = () => { setAdj(null); setQty(""); setReason(""); };
   const totals = data?.reduce((a, i) => ({ avail: a.avail + i.available_quantity, res: a.res + i.reserved_quantity }), { avail: 0, res: 0 });
   return (
     <div>
@@ -302,11 +307,14 @@ function InventoryInner({ storeId }: { storeId: number }) {
           </Table>
         ) : <EmptyState icon={Boxes} title="No inventory records" description="Inventory is created automatically when you add products." />}
       </Card>
-      <Dialog open={!!adj} onOpenChange={(o) => !o && setAdj(null)} title={adj ? { stock_in: "Stock in", stock_out: "Stock out", adjustment: "Inventory count adjustment" }[adj.type] : ""}
+      <Dialog open={!!adj} onOpenChange={(o) => !o && closeAdj()} title={adj ? { stock_in: "Stock in", stock_out: "Stock out", adjustment: "Inventory count adjustment" }[adj.type] : ""}
         description={adj ? `${adj.item.product_name} · currently ${adj.item.available_quantity} available` : ""}
-        footer={<><Button variant="outline" onClick={() => setAdj(null)}>Cancel</Button><Button loading={m.isPending} disabled={qty === ""} onClick={() => m.mutate()}>Save</Button></>}>
+        footer={<><Button variant="outline" onClick={closeAdj}>Cancel</Button><Button loading={m.isPending} disabled={qty === "" || !!qtyError} onClick={() => m.mutate()}>Save</Button></>}>
         <div className="space-y-4">
-          <Field label={adj?.type === "adjustment" ? "Counted available quantity" : "Quantity"} htmlFor="adj-q"><Input id="adj-q" type="number" min={0} autoFocus value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
+          <Field label={adj?.type === "adjustment" ? "Counted available quantity" : "Quantity"} htmlFor="adj-q"><Input id="adj-q" type="number" min={0} step={1} max={adj?.type === "stock_out" ? cur : undefined} autoFocus value={qty} onChange={(e) => setQty(e.target.value)} aria-invalid={!!qtyError} /></Field>
+          {qtyError ? <p className="-mt-2 text-sm text-red-600">{qtyError}</p> : after != null && (
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="text-slate-500">Available after save</span><span className="num font-semibold text-navy">{cur} → {after}</span></div>
+          )}
           <Field label="Reason" htmlFor="adj-r"><Input id="adj-r" placeholder={adj?.type === "stock_in" ? "e.g. Supplier delivery" : adj?.type === "stock_out" ? "e.g. Damaged / expired" : "e.g. Monthly cycle count"} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </div>
       </Dialog>
@@ -384,15 +392,19 @@ export function OrdersPage() {
   const [page, setPage] = useState(1);
   const statusParam = { pending: "pending", active: "confirmed,preparing,ready_for_pickup,out_for_delivery", completed: "completed", closed: "cancelled,rejected", all: "" }[tab];
   const { data, isLoading, error } = useQuery({ queryKey: ["orders", "manage", storeId, tab, q, page], queryFn: () => get<Paged<Order> & { status_counts: Record<string, number> }>(orders("/manage/orders"), { store_id: stores.length > 1 ? storeId : undefined, status: statusParam || undefined, q: q || undefined, page, page_size: 25 }) });
+  // Counts for every tab come from one unfiltered-by-status query (same store + search).
+  const counts = useQuery({ queryKey: ["orders", "manage", storeId, "counts", q], queryFn: () => get<Paged<Order> & { status_counts: Record<string, number> }>(orders("/manage/orders"), { store_id: stores.length > 1 ? storeId : undefined, q: q || undefined, page_size: 1 }) });
+  const sc = counts.data?.status_counts;
+  const n = (statuses: string) => sc ? statuses.split(",").reduce((a, k) => a + (sc[k] ?? 0), 0) : undefined;
   return (
     <div>
       <PageHeader title="Order Management" description="Accept, prepare and complete orders. New orders arrive in real time." />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={tab} onChange={(v) => { setTab(v); setPage(1); }} items={[{ value: "pending", label: "New" }, { value: "active", label: "In progress" }, { value: "completed", label: "Completed" }, { value: "closed", label: "Cancelled / Rejected" }, { value: "all", label: "All" }]} />
+        <Tabs value={tab} onChange={(v) => { setTab(v); setPage(1); }} items={[{ value: "pending", label: "New", count: n("pending") }, { value: "active", label: "In progress", count: n("confirmed,preparing,ready_for_pickup,out_for_delivery") }, { value: "completed", label: "Completed", count: n("completed") }, { value: "closed", label: "Cancelled / Rejected", count: n("cancelled,rejected") }, { value: "all", label: "All", count: counts.data?.total }]} />
         <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Order # or customer" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       <Card>
-        {error ? <div className="p-5"><ErrorState message={errorMessage(error)} /></div> : isLoading ? <TableSkeleton /> : data?.items.length ? <><OrdersTable rows={data.items} base={base} /><Pagination page={page} pageSize={data.page_size} total={data.total} onPage={setPage} /></> : <EmptyState icon={ClipboardList} title="No orders in this view" />}
+        {error ? <div className="p-5"><ErrorState message={errorMessage(error)} /></div> : isLoading ? <TableSkeleton /> : data?.items.length ? <><OrdersTable rows={data.items} base={base} /><Pagination page={page} pageSize={data.page_size} total={data.total} onPage={setPage} /></> : <EmptyState icon={ClipboardList} title={q ? "No orders match your search" : tab === "pending" ? "No new orders" : "No orders in this view"} description={tab === "pending" && !q ? "New orders appear here in real time." : undefined} />}
       </Card>
     </div>
   );
@@ -422,10 +434,10 @@ export function StaffOrderDetail() {
   return (
     <div>
       <Link to={`${base}/orders`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />Orders</Link>
-      <PageHeader title={`Order ${o.order_number}`} description={`${o.customer_name}${o.customer_phone ? ` · ${o.customer_phone}` : ""} · placed ${formatDate(o.created_at, true)}`} actions={<StatusBadge status={o.status} />} />
+      <PageHeader title={`Order ${o.order_number}`} description={<>{o.customer_name}{o.customer_phone && <> · <a href={`tel:${o.customer_phone}`} className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"><Phone className="h-3.5 w-3.5" />{o.customer_phone}</a></>} · placed {formatDate(o.created_at, true)}</>} actions={<StatusBadge status={o.status} />} />
       {allowed.length > 0 && (
-        <Card className="mb-6 flex flex-wrap items-center gap-2 p-4">
-          <span className="mr-2 text-sm font-medium text-slate-600">Next step:</span>
+        <Card className="mb-6 flex flex-wrap items-center gap-2 border-l-4 border-l-emerald-500 p-4">
+          <span className="mr-2 text-sm font-semibold text-navy">Next step{o.fulfillment_type === "delivery" ? " · Delivery" : " · Pickup"}</span>
           {allowed.sort((a, b) => (ACTIONS[a]!.variant === "destructive" || a === "cancelled" ? 1 : 0) - (ACTIONS[b]!.variant === "destructive" || b === "cancelled" ? 1 : 0)).map((s) => (
             <Button key={s} variant={ACTIONS[s]!.variant} loading={m.isPending && m.variables?.status === s} onClick={() => (s === "rejected" || s === "cancelled" ? setReasonFor(s) : m.mutate({ status: s }))}>{ACTIONS[s]!.label}</Button>
           ))}

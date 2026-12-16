@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Building2, CheckCircle2, ShoppingBag } from "lucide-react";
+import { ArrowRight, Building2, CheckCircle2, Circle, Search, ShieldCheck, ShoppingBag, Store, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/form";
+import { cn } from "@/utils/format";
 import { Logo } from "@/components/ui/logo";
 import { homeFor, useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage, identity } from "@/services/api";
@@ -12,18 +13,74 @@ import type { Me } from "@/types";
 import { usePlans } from "./Pricing";
 import { formatPeso } from "@/utils/format";
 
+const BRAND_POINTS: [typeof Search, string, string][] = [
+  [Search, "Search every store at once", "Live prices and stock from local businesses, side by side."],
+  [ShieldCheck, "Stock reserved at checkout", "The item you order is held for you the moment you pay."],
+  [Store, "Businesses stay independent", "Each store keeps control of its products, prices and orders."],
+];
+
+/** Navy brand panel shown beside the narrow auth forms on large screens. */
+function BrandPanel() {
+  return (
+    <div className="relative hidden overflow-hidden rounded-3xl bg-navy p-10 text-white lg:flex lg:flex-col lg:justify-between">
+      <div className="grid-bg absolute inset-0 opacity-20" aria-hidden />
+      <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl" aria-hidden />
+      <div className="relative">
+        <p className="text-sm font-semibold uppercase tracking-wider text-emerald-400">StockSync</p>
+        <h2 className="mt-3 text-3xl font-bold leading-tight text-white">Your local stores,<br />one search away.</h2>
+      </div>
+      <ul className="relative mt-10 space-y-6">
+        {BRAND_POINTS.map(([Icon, t, d]) => (
+          <li key={t} className="flex gap-4">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-emerald-300"><Icon className="h-5 w-5" /></span>
+            <span><span className="block font-semibold text-white">{t}</span><span className="mt-0.5 block text-sm text-slate-300">{d}</span></span>
+          </li>
+        ))}
+      </ul>
+      <p className="relative mt-10 text-xs text-slate-400">Demo environment: businesses, customers and payments are simulated.</p>
+    </div>
+  );
+}
+
 function AuthShell({ title, subtitle, children, wide }: { title: string; subtitle: ReactNode; children: ReactNode; wide?: boolean }) {
+  const form = (
+    <div className="w-full">
+      <div className={cn("mb-6 text-center", !wide && "lg:text-left")}><h1 className="text-2xl font-bold sm:text-[28px]">{title}</h1><p className="mt-1.5 text-sm text-slate-500">{subtitle}</p></div>
+      <Card className="p-6 shadow-lift sm:p-8">{children}</Card>
+    </div>
+  );
+  if (wide) {
+    return (
+      <div className="bg-surface px-4 py-12 sm:py-16">
+        <div className="mx-auto w-full max-w-2xl">{form}</div>
+      </div>
+    );
+  }
   return (
     <div className="grid min-h-[calc(100vh-4rem)] place-items-center bg-surface px-4 py-12">
-      <div className={wide ? "w-full max-w-2xl" : "w-full max-w-md"}>
-        <div className="mb-6 text-center"><h1 className="text-2xl font-bold">{title}</h1><p className="mt-1 text-sm text-slate-500">{subtitle}</p></div>
-        <Card className="p-6 sm:p-8">{children}</Card>
+      <div className="grid w-full max-w-5xl items-stretch gap-10 lg:grid-cols-2">
+        <BrandPanel />
+        <div className="mx-auto flex w-full max-w-md items-center">{form}</div>
       </div>
     </div>
   );
 }
 
-const DEMO = [["Customer", "juan@example.com"], ["Business owner", "owner@lolainday.ph"], ["Employee", "staff1@lolainday.ph"], ["Admin", "admin@stocksync.ph"]];
+/** Live checklist for the password rule the server enforces (8+ chars, letters and numbers). */
+function PasswordChecklist({ value }: { value: string }) {
+  const rules = [["At least 8 characters", value.length >= 8], ["Contains a letter", /[A-Za-z]/.test(value)], ["Contains a number", /\d/.test(value)]] as const;
+  return (
+    <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-3" aria-label="Password requirements">
+      {rules.map(([t, ok]) => (
+        <li key={t} className={cn("flex items-center gap-1.5 transition-colors", ok ? "text-emerald-700" : "text-slate-400")}>
+          {ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5" />}{t}<span className="sr-only">{ok ? " (met)" : " (not met)"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DEMO: [typeof Search, string, string][] = [[ShoppingBag, "Customer", "juan@example.com"], [Building2, "Business owner", "owner@lolainday.ph"], [User, "Employee", "staff1@lolainday.ph"], [ShieldCheck, "Admin", "admin@stocksync.ph"]];
 
 export function Login() {
   const { login } = useAuth();
@@ -46,15 +103,24 @@ export function Login() {
   return (
     <AuthShell title="Log in to StockSync" subtitle={<>New here? <Link to="/register" className="font-medium text-emerald-700 hover:underline">Create an account</Link></>}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Email" htmlFor="email"><Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password" htmlFor="password"><Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="Email" htmlFor="email"><Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></Field>
+        <Field label="Password" htmlFor="password"><PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         {err && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{err}</p>}
         <Button type="submit" className="w-full" size="lg" loading={busy}>Log in</Button>
       </form>
       <div className="mt-6 border-t border-slate-100 pt-5">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Demo accounts (password Demo@1234)</p>
-        <div className="grid grid-cols-2 gap-2">
-          {DEMO.map(([role, mail]) => <Button key={mail} variant="outline" size="sm" disabled={busy} onClick={() => submit(undefined, [mail!, "Demo@1234"])}>{role}</Button>)}
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Try a demo account</p>
+          <p className="text-[11px] text-slate-400">password <code className="rounded bg-slate-100 px-1 text-slate-600">Demo@1234</code></p>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {DEMO.map(([Icon, role, mail]) => (
+            <button key={mail} type="button" disabled={busy} onClick={() => submit(undefined, [mail, "Demo@1234"])}
+              className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 disabled:pointer-events-none disabled:opacity-50">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-soft text-navy transition group-hover:bg-emerald-100 group-hover:text-emerald-800"><Icon className="h-4 w-4" /></span>
+              <span className="min-w-0"><span className="block text-sm font-semibold text-navy">{role}</span><span className="block truncate text-[11px] text-slate-500">{mail}</span></span>
+            </button>
+          ))}
         </div>
       </div>
     </AuthShell>
@@ -69,8 +135,10 @@ export function RegisterChoice() {
           ["/register/business", Building2, "I own a business", "List your products, manage inventory and receive orders from customers nearby."]].map(([to, I, t, d]) => {
           const Icon = I as typeof Building2;
           return (
-            <Link key={to as string} to={to as string} className="rounded-xl border border-slate-200 p-5 transition hover:border-emerald-400 hover:shadow-lift">
-              <Icon className="h-6 w-6 text-emerald-600" /><p className="mt-4 font-semibold text-navy">{t as string}</p><p className="mt-1 text-sm text-slate-500">{d as string}</p>
+            <Link key={to as string} to={to as string} className="group flex flex-col rounded-2xl border border-slate-200 p-6 transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-lift">
+              <span className="grid h-12 w-12 place-items-center rounded-xl bg-emerald-50 text-emerald-700 transition group-hover:bg-emerald-500 group-hover:text-white"><Icon className="h-6 w-6" /></span>
+              <p className="mt-5 text-lg font-semibold text-navy">{t as string}</p><p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{d as string}</p>
+              <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">Continue<ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
             </Link>
           );
         })}
@@ -100,7 +168,7 @@ export function RegisterCustomer() {
           <Field label="Mobile number" htmlFor="ph"><Input id="ph" placeholder="+63 9XX XXX XXXX" value={f.phone} onChange={set("phone")} /></Field>
           <Field label="City" htmlFor="ct"><Input id="ct" value={f.city} onChange={set("city")} /></Field>
         </div>
-        <Field label="Password" htmlFor="pw" hint="At least 8 characters with letters and numbers"><Input id="pw" type="password" autoComplete="new-password" required minLength={8} value={f.password} onChange={set("password")} /></Field>
+        <Field label="Password" htmlFor="pw"><PasswordInput id="pw" autoComplete="new-password" required minLength={8} value={f.password} onChange={set("password")} /><PasswordChecklist value={f.password} /></Field>
         {err && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{err}</p>}
         <Button type="submit" className="w-full" size="lg" loading={busy}>Create account</Button>
       </form>
@@ -162,7 +230,7 @@ export function RegisterBusiness() {
             <Field label="Owner name" htmlFor="on"><Input id="on" required minLength={2} value={f.owner_name} onChange={set("owner_name")} /></Field>
             <Field label="Email address" htmlFor="oe"><Input id="oe" type="email" required value={f.email} onChange={set("email")} /></Field>
           </div>
-          <Field label="Password" htmlFor="op" hint="At least 8 characters with letters and numbers"><Input id="op" type="password" required minLength={8} autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
+          <Field label="Password" htmlFor="op"><PasswordInput id="op" required minLength={8} autoComplete="new-password" value={f.password} onChange={set("password")} /><PasswordChecklist value={f.password} /></Field>
         </section>
         <section className="space-y-3 border-t border-slate-100 pt-6">
           <p className="text-sm font-semibold text-navy">Subscription plan</p>

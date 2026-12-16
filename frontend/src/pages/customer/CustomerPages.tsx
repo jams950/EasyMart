@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -113,33 +113,54 @@ export function CartPage() {
   const update = useMutation({ mutationFn: ({ id, q }: { id: number; q: number }) => patch<Cart>(orders(`/cart/items/${id}`), { quantity: q }), onSuccess: (c) => qc.setQueryData(["cart"], c), onError: (e) => toast.error(errorMessage(e)) });
   const remove = useMutation({ mutationFn: (id: number) => del<Cart>(orders(`/cart/items/${id}`)), onSuccess: (c) => { qc.setQueryData(["cart"], c); toast.success("Removed from cart"); } });
   if (error) return <ErrorState message={errorMessage(error)} />;
+  // The item currently being changed, so its buttons can't be clicked again mid-request.
+  const busyId = update.isPending ? update.variables?.id : remove.isPending ? remove.variables : undefined;
+  const grandTotal = data?.groups.reduce((n, g) => n + g.subtotal, 0) ?? 0;
   return (
     <div>
       <PageHeader title="Shopping Cart" description="Items are grouped by store. Each store is checked out separately so every business fulfills its own order." />
-      {isLoading ? <Skeleton className="h-64 rounded-xl" /> : !data?.groups.length ? (
+      {isLoading ? <div className="space-y-4"><Skeleton className="h-16 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div> : !data?.groups.length ? (
         <Card><EmptyState icon={ShoppingCart} title="Your cart is empty" description="Search products across local stores and add them here." action={<Button asChild><Link to="/app/marketplace">Browse products</Link></Button>} /></Card>
       ) : (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-5 py-3 shadow-card">
+            <p className="text-sm text-slate-600"><b className="num text-navy">{data.item_count}</b> item{data.item_count === 1 ? "" : "s"} from <b className="num text-navy">{data.groups.length}</b> store{data.groups.length === 1 ? "" : "s"}</p>
+            <p className="text-sm text-slate-600">Cart total <span className="num ml-1 font-display text-lg font-bold text-navy">{formatPeso(grandTotal)}</span></p>
+          </div>
           {data.groups.map((g) => (
             <Card key={g.store_id}>
               <CardHeader>
-                <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-navy text-sm font-bold text-white">{g.store_name[0]}</span>
-                  <div><CardTitle>{g.store_name}</CardTitle><p className="text-xs text-slate-500">{[g.offers_pickup && "Pickup", g.offers_delivery && "Delivery"].filter(Boolean).join(" · ")}</p></div></div>
+                <Link to={`/app/stores/${g.store_id}`} className="group flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-navy text-sm font-bold text-white">{g.store_name[0]}</span>
+                  <div><CardTitle className="group-hover:text-emerald-700">{g.store_name}</CardTitle><p className="text-xs text-slate-500">{[g.offers_pickup && "Pickup", g.offers_delivery && "Delivery"].filter(Boolean).join(" · ")}</p></div></Link>
+                <span className="num text-xs text-slate-500">{g.items.length} product{g.items.length === 1 ? "" : "s"}</span>
               </CardHeader>
               <div className="divide-y divide-slate-100">
-                {g.items.map((it) => (
-                  <div key={it.id} className={cn("flex flex-wrap items-center gap-4 px-5 py-4", !it.purchasable && "opacity-60")}>
-                    <div className="aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white"><ProductImage src={it.image_url} name={it.name} compact /></div>
-                    <div className="min-w-[160px] flex-1"><p className="font-medium text-navy">{it.name}</p><p className="num text-sm text-slate-500">{formatPeso(it.unit_price)} each<LivePriceNote listingId={it.store_product_id} current={it.unit_price} />{!it.purchasable && " · no longer available"}{it.purchasable && it.available_quantity < it.quantity && <span className="text-amber-700"> · only {it.available_quantity} shown in stock</span>}</p></div>
-                    <div className="flex items-center rounded-lg border border-slate-200">
-                      <button className="p-2 text-slate-500 hover:text-navy disabled:opacity-40" disabled={it.quantity <= 1} onClick={() => update.mutate({ id: it.id, q: it.quantity - 1 })} aria-label="Decrease quantity"><Minus className="h-4 w-4" /></button>
-                      <span className="num w-8 text-center text-sm font-semibold">{it.quantity}</span>
-                      <button className="p-2 text-slate-500 hover:text-navy" onClick={() => update.mutate({ id: it.id, q: it.quantity + 1 })} aria-label="Increase quantity"><Plus className="h-4 w-4" /></button>
+                {g.items.map((it) => {
+                  const busy = busyId === it.id;
+                  const atMax = it.purchasable && it.quantity >= it.available_quantity;
+                  return (
+                    <div key={it.id} className={cn("flex gap-3 px-4 py-4 sm:items-center sm:gap-4 sm:px-5", !it.purchasable && "opacity-60", busy && "opacity-70")}>
+                      <div className="aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white sm:h-14 sm:w-14"><ProductImage src={it.image_url} name={it.name} compact /></div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium leading-snug text-navy">{it.name}</p>
+                          <p className="num text-sm text-slate-500">{formatPeso(it.unit_price)} each<LivePriceNote listingId={it.store_product_id} current={it.unit_price} /></p>
+                          {!it.purchasable && <p className="mt-0.5 text-xs font-medium text-red-600">No longer available</p>}
+                          {it.purchasable && it.available_quantity < it.quantity && <p className="mt-0.5 text-xs font-medium text-amber-700">Only {it.available_quantity} in stock</p>}
+                        </div>
+                        <div className="flex items-center justify-between gap-3 sm:justify-end">
+                          <div className="flex items-center rounded-lg border border-slate-200" role="group" aria-label={`Quantity of ${it.name}`}>
+                            <button className="grid h-9 w-9 place-items-center text-slate-500 hover:text-navy disabled:opacity-40" disabled={busy || it.quantity <= 1} onClick={() => update.mutate({ id: it.id, q: it.quantity - 1 })} aria-label="Decrease quantity"><Minus className="h-4 w-4" /></button>
+                            <span className="num w-8 text-center text-sm font-semibold" aria-live="polite">{it.quantity}</span>
+                            <button className="grid h-9 w-9 place-items-center text-slate-500 hover:text-navy disabled:opacity-40" disabled={busy || !it.purchasable || atMax} title={atMax ? "No more in stock" : undefined} onClick={() => update.mutate({ id: it.id, q: it.quantity + 1 })} aria-label="Increase quantity"><Plus className="h-4 w-4" /></button>
+                          </div>
+                          <p className="num w-24 text-right font-semibold text-navy">{formatPeso(it.line_total)}</p>
+                          <Button size="icon" variant="ghost" className="text-slate-400 hover:bg-red-50 hover:text-red-600" disabled={busy} onClick={() => remove.mutate(it.id)} aria-label={`Remove ${it.name}`}><Trash2 /></Button>
+                        </div>
+                      </div>
                     </div>
-                    <p className="num w-24 text-right font-semibold text-navy">{formatPeso(it.line_total)}</p>
-                    <Button size="icon" variant="ghost" onClick={() => remove.mutate(it.id)} aria-label="Remove item"><Trash2 /></Button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-5 py-4">
                 <p className="text-sm text-slate-600">Subtotal <span className="num ml-2 font-display text-lg font-bold text-navy">{formatPeso(g.subtotal)}</span></p>
@@ -163,6 +184,12 @@ export function CheckoutPage() {
   const group = cart?.groups.find((g) => g.store_id === storeId);
   const [f, setF] = useState({ fulfillment_type: "pickup", delivery_address: me?.customer?.default_address ?? "", contact_phone: me?.user.phone ?? "", notes: "", payment_method: "cash" });
   const [failure, setFailure] = useState<string | null>(null);
+  // Start on a method this store actually offers: a delivery-only store must not open on (disabled) Pickup.
+  useEffect(() => {
+    if (!group) return;
+    setF((x) => x.fulfillment_type === "pickup" && !group.offers_pickup && group.offers_delivery ? { ...x, fulfillment_type: "delivery" }
+      : x.fulfillment_type === "delivery" && !group.offers_delivery && group.offers_pickup ? { ...x, fulfillment_type: "pickup" } : x);
+  }, [group?.store_id, group?.offers_pickup, group?.offers_delivery]); // eslint-disable-line react-hooks/exhaustive-deps
   // One idempotency key per checkout attempt. A resubmit (double click, retry after a
   // timeout) reuses it, so the server returns the first order instead of a second one.
   // A definitive rejection (4xx) starts a fresh attempt with a new key.
@@ -184,6 +211,7 @@ export function CheckoutPage() {
   const fee = f.fulfillment_type === "delivery" ? 49 : 0;
   const total = group.subtotal + fee;
   const missingAddress = f.fulfillment_type === "delivery" && !f.delivery_address.trim();
+  const methodUnavailable = f.fulfillment_type === "pickup" ? !group.offers_pickup : !group.offers_delivery;
   const place = () => { setFailure(null); m.mutate(); };
   return (
     <div className="pb-24 lg:pb-0">
@@ -239,13 +267,13 @@ export function CheckoutPage() {
               <div className="flex justify-between font-display text-lg font-bold text-navy"><span>Total</span><span className="num">{formatPeso(total)}</span></div>
             </div>
             {failure && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert"><b>Order not placed.</b> {failure}</div>}
-            <Button className="hidden w-full lg:inline-flex" size="lg" variant="accent" disabled={missingAddress} loading={m.isPending} onClick={place}>Place order · <span className="num">{formatPeso(total)}</span></Button>
+            <Button className="hidden w-full lg:inline-flex" size="lg" variant="accent" disabled={missingAddress || methodUnavailable || items.length === 0} loading={m.isPending} onClick={place}>Place order · <span className="num">{formatPeso(total)}</span></Button>
             <p className="flex gap-2 text-xs text-slate-500"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />Your items are reserved the moment you place the order.</p>
           </CardContent>
         </Card>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 backdrop-blur lg:hidden" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" }}>
-        <Button className="w-full" size="lg" variant="accent" disabled={missingAddress} loading={m.isPending} onClick={place}>Place order · <span className="num">{formatPeso(total)}</span></Button>
+        <Button className="w-full" size="lg" variant="accent" disabled={missingAddress || methodUnavailable || items.length === 0} loading={m.isPending} onClick={place}>Place order · <span className="num">{formatPeso(total)}</span></Button>
       </div>
     </div>
   );
@@ -273,14 +301,28 @@ function CheckoutStep({ n, title, children }: { n: number; title: string; childr
 export function MyOrders() {
   const [tab, setTab] = useState<"active" | "completed" | "closed" | "all">("active");
   const { data, isLoading, error } = useMyOrders();
-  const filt = (o: Order) => tab === "all" ? true : tab === "completed" ? o.status === "completed" : tab === "closed" ? ["cancelled", "rejected"].includes(o.status) : !["completed", "cancelled", "rejected"].includes(o.status);
-  const rows = data?.filter(filt) ?? [];
+  const inTab = (t: typeof tab, o: Order) => t === "all" ? true : t === "completed" ? o.status === "completed" : t === "closed" ? ["cancelled", "rejected"].includes(o.status) : !["completed", "cancelled", "rejected"].includes(o.status);
+  const rows = data?.filter((o) => inTab(tab, o)) ?? [];
+  const count = (t: typeof tab) => data ? data.filter((o) => inTab(t, o)).length : undefined;
   return (
     <div>
       <PageHeader title="My Orders" description="Order history and tracking." />
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[{ value: "active", label: "Active" }, { value: "completed", label: "Completed" }, { value: "closed", label: "Cancelled / Rejected" }, { value: "all", label: "All" }]} /></div>
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[{ value: "active", label: "Active", count: count("active") }, { value: "completed", label: "Completed", count: count("completed") }, { value: "closed", label: "Cancelled / Rejected", count: count("closed") }, { value: "all", label: "All", count: count("all") }]} /></div>
       <Card>
-        {error ? <div className="p-5"><ErrorState message={errorMessage(error)} /></div> : isLoading ? <TableSkeleton /> : rows.length ? (
+        {error ? <div className="p-5"><ErrorState message={errorMessage(error)} /></div> : isLoading ? <TableSkeleton /> : rows.length ? (<>
+          {/* phones: one tappable card per order */}
+          <div className="divide-y divide-slate-100 sm:hidden">
+            {rows.map((o) => (
+              <Link key={o.id} to={`/app/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3.5 active:bg-slate-50">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-sky-soft text-navy">{o.fulfillment_type === "delivery" ? <Truck className="h-5 w-5" /> : <StoreIcon className="h-5 w-5" />}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2"><span className="truncate font-medium text-navy">{o.store_name}</span><span className="num shrink-0 font-semibold">{formatPeso(o.total)}</span></div>
+                  <div className="mt-1 flex items-center justify-between gap-2"><span className="truncate text-xs text-slate-500">{o.order_number} · {formatDate(o.created_at)}</span><StatusBadge status={o.status} /></div>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <div className="hidden sm:block">
           <Table head={["Order", "Store", "Date", "Type", "Status", "Total", ""]}>
             {rows.map((o) => (
               <tr key={o.id} className="hover:bg-slate-50/60">
@@ -292,7 +334,9 @@ export function MyOrders() {
               </tr>
             ))}
           </Table>
-        ) : <EmptyState icon={Package} title="No orders here" />}
+          </div>
+        </>) : <EmptyState icon={Package} title={tab === "active" ? "No active orders" : "No orders here"} description={tab === "active" ? "Orders you place will show up here so you can track them." : undefined}
+              action={tab === "active" ? <Button asChild><Link to="/app/marketplace">Start shopping</Link></Button> : undefined} />}
       </Card>
     </div>
   );
@@ -324,6 +368,30 @@ export function OrderTimeline({ order }: { order: Order }) {
   );
 }
 
+/** One plain sentence at the top of the tracking page: what is happening now. */
+function StatusHero({ order: o }: { order: Order }) {
+  const pickup = o.fulfillment_type === "pickup";
+  const map: Record<string, { icon: typeof Clock; title: string; text: string; tone: string }> = {
+    pending: { icon: Clock, title: "Waiting for the store", text: `${o.store_name} will confirm your order soon.`, tone: "border-amber-200 bg-amber-50 text-amber-900" },
+    confirmed: { icon: CheckCircle2, title: "Order confirmed", text: `${o.store_name} accepted your order and will start preparing it.`, tone: "border-sky-200 bg-sky-50 text-sky-900" },
+    preparing: { icon: Package, title: "Being prepared", text: `${o.store_name} is packing your items.`, tone: "border-sky-200 bg-sky-50 text-sky-900" },
+    ready_for_pickup: { icon: StoreIcon, title: "Ready for pickup", text: `Your order is waiting at ${o.store_name}.`, tone: "border-emerald-200 bg-emerald-50 text-emerald-900" },
+    out_for_delivery: { icon: Truck, title: "Out for delivery", text: `On its way to ${o.delivery_address ?? "you"}.`, tone: "border-emerald-200 bg-emerald-50 text-emerald-900" },
+    completed: { icon: CheckCircle2, title: pickup ? "Picked up" : "Delivered", text: "This order is complete. Thank you for shopping local!", tone: "border-emerald-200 bg-emerald-50 text-emerald-900" },
+    cancelled: { icon: XCircle, title: "Order cancelled", text: o.status_reason ?? "Reserved items were released back to the store.", tone: "border-slate-200 bg-slate-50 text-slate-700" },
+    rejected: { icon: XCircle, title: "Order declined by the store", text: o.status_reason ?? "The store could not fulfil this order.", tone: "border-red-200 bg-red-50 text-red-900" },
+  };
+  const s = map[o.status];
+  if (!s) return null;
+  const Icon = s.icon;
+  return (
+    <div className={cn("mb-6 flex items-start gap-3 rounded-xl border px-4 py-3.5", s.tone)} role="status">
+      <Icon className="mt-0.5 h-5 w-5 shrink-0" />
+      <div><p className="font-semibold">{s.title}</p><p className="text-sm opacity-90">{s.text}</p></div>
+    </div>
+  );
+}
+
 export function OrderTracking() {
   const { id } = useParams();
   const qc = useQueryClient();
@@ -337,6 +405,7 @@ export function OrderTracking() {
       <Link to="/app/orders" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />My orders</Link>
       <PageHeader title={`Order ${o.order_number}`} description={<>Placed {formatDate(o.created_at, true)} at <b>{o.store_name}</b></>}
         actions={<><StatusBadge status={o.status} />{["pending", "confirmed"].includes(o.status) && <Button variant="outline" onClick={() => setCancelOpen(true)}>Cancel order</Button>}</>} />
+      <StatusHero order={o} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardHeader><CardTitle>Items</CardTitle><Badge tone={o.reservation_status === "reserved" ? "blue" : "gray"}>Stock {o.reservation_status}</Badge></CardHeader>

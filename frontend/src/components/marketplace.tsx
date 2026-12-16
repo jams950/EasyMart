@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Cpu, Info, MapPin, Minus, Phone, Plus, Search, ShoppingCart, SlidersHorizontal, Store as StoreIcon, Truck, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock, Cpu, Info, MapPin, Minus, Phone, Plus, Search, ShoppingCart, SlidersHorizontal, Store as StoreIcon, Truck, X } from "lucide-react";
 import { catalog, errorMessage, get, identity, orders, post } from "@/services/api";
 import type { Category, Listing, SearchHit, SearchResponse, Store } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -246,13 +246,23 @@ export function ProductDetailView({ base, storeBase }: { base: string; storeBase
   const add = useAddToCart();
   const [qty, setQty] = useState(1);
   const { data, isLoading, error } = useQuery({ queryKey: ["listing", id], queryFn: () => get<{ listing: Listing; other_offers: Listing[]; availability_note: string }>(catalog(`/listings/${id}`)) });
+  useEffect(() => setQty(1), [id]);
   if (isLoading) return <div className="grid grid-cols-1 gap-8 md:grid-cols-2"><Skeleton className="aspect-square rounded-2xl" /><div className="space-y-4"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-6 w-1/3" /><Skeleton className="h-32" /></div></div>;
   if (error || !data) return <ErrorState message={errorMessage(error, "Product not found")} />;
   const l = data.listing;
   const all = [l, ...data.other_offers].sort((a, b) => a.price - b.price);
+  const cheapest = all[0];
+  const maxQty = Math.max(1, Math.min(99, l.available_quantity));
+  const soldOut = l.stock_status === "out_of_stock";
   return (
     <div>
-      <Link to={base} className="mb-5 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />Back to products</Link>
+      <nav aria-label="Breadcrumb" className="mb-5 flex min-w-0 items-center gap-1.5 text-sm text-slate-500">
+        <Link to={base} className="inline-flex shrink-0 items-center gap-1 hover:text-navy"><ArrowLeft className="h-4 w-4" />Products</Link>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+        <Link to={`${base}?category_id=${l.category_id}`} className="shrink-0 hover:text-navy">{l.category}</Link>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+        <span className="truncate text-slate-700" aria-current="page">{productTitle(l.name, l.brand)}</span>
+      </nav>
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <div className="aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-white"><ProductImage src={l.image_url} name={productTitle(l.name, l.brand)} className="p-4 sm:p-6" /></div>
         <div>
@@ -260,9 +270,14 @@ export function ProductDetailView({ base, storeBase }: { base: string; storeBase
           <h1 className="mt-3 text-3xl font-bold">{productTitle(l.name, l.brand)}</h1>
           {l.unit && <p className="mt-1 text-slate-500">{l.unit}</p>}
           <p className="num mt-5 font-display text-4xl font-bold text-navy">{formatPeso(l.price)}<LivePriceNote listingId={l.listing_id} current={l.price} /></p>
+          {all.length > 1 && (cheapest.listing_id === l.listing_id
+            ? <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Lowest price of {all.length} stores</p>
+            : <Link to={`${base}/${cheapest.listing_id}`} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100">
+                <span className="num">{formatPeso(l.price - cheapest.price)}</span> cheaper at {cheapest.store_name}<ChevronRight className="h-3.5 w-3.5" />
+              </Link>)}
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
             <StatusBadge status={l.stock_status} />
-            {l.stock_status !== "out_of_stock" && <span className="num text-slate-600">{l.available_quantity} available</span>}
+            {!soldOut && <span className="num text-slate-600">{l.available_quantity} available</span>}
             <span className="flex items-center gap-1 text-slate-500"><Clock className="h-3.5 w-3.5" />Inventory updated {timeAgo(l.inventory_updated_at)}</span>
           </div>
           <Link to={`${storeBase}/${l.store_id}`} className="mt-5 flex items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-emerald-300">
@@ -271,12 +286,12 @@ export function ProductDetailView({ base, storeBase }: { base: string; storeBase
           </Link>
           {l.description && <p className="mt-5 leading-relaxed text-slate-600">{l.description}</p>}
           <div className="mt-6 flex items-center gap-3">
-            <div className="flex items-center rounded-lg border border-slate-200">
-              <button className="p-2.5 text-slate-500 hover:text-navy" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease"><Minus className="h-4 w-4" /></button>
-              <span className="num w-10 text-center font-semibold">{qty}</span>
-              <button className="p-2.5 text-slate-500 hover:text-navy" onClick={() => setQty(Math.min(99, qty + 1))} aria-label="Increase"><Plus className="h-4 w-4" /></button>
+            <div className="flex h-12 items-center rounded-lg border border-slate-200" role="group" aria-label="Quantity">
+              <button className="grid h-full w-11 place-items-center text-slate-500 hover:text-navy disabled:opacity-40" disabled={soldOut || qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity"><Minus className="h-4 w-4" /></button>
+              <span className="num w-10 text-center font-semibold" aria-live="polite">{qty}</span>
+              <button className="grid h-full w-11 place-items-center text-slate-500 hover:text-navy disabled:opacity-40" disabled={soldOut || qty >= maxQty} onClick={() => setQty(Math.min(maxQty, qty + 1))} aria-label="Increase quantity"><Plus className="h-4 w-4" /></button>
             </div>
-            <Button size="lg" variant="accent" className="flex-1" disabled={l.stock_status === "out_of_stock"} onClick={() => add(l.listing_id, qty)}><ShoppingCart />Add to cart</Button>
+            <Button size="lg" variant="accent" className="flex-1" disabled={soldOut} onClick={() => add(l.listing_id, Math.min(qty, maxQty))}><ShoppingCart />{soldOut ? "Out of stock" : <>Add to cart · <span className="num">{formatPeso(l.price * Math.min(qty, maxQty))}</span></>}</Button>
           </div>
           <p className="mt-4 flex gap-2 rounded-lg bg-sky-soft p-3 text-xs text-slate-600"><Info className="h-4 w-4 shrink-0 text-navy" />{data.availability_note}</p>
         </div>
@@ -285,17 +300,20 @@ export function ProductDetailView({ base, storeBase }: { base: string; storeBase
         <Card className="mt-10">
           <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-lg font-semibold">Compare prices across {all.length} stores</h2></div>
           <div className="divide-y divide-slate-100">
-            {all.map((o, i) => (
-              <div key={o.listing_id} className={cn("flex flex-wrap items-center gap-4 px-5 py-4", o.listing_id === l.listing_id && "bg-emerald-50/40")}>
-                <div className="min-w-[200px] flex-1">
-                  <p className="font-semibold text-navy">{o.store_name} {i === 0 && <Badge tone="green" className="ml-1">Lowest</Badge>}</p>
-                  <p className="text-sm text-slate-500">{o.city} · updated {timeAgo(o.inventory_updated_at)}</p>
+            {all.map((o, i) => {
+              const current = o.listing_id === l.listing_id;
+              return (
+                <div key={o.listing_id} className={cn("grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 sm:grid-cols-[1fr_auto_6rem_7rem]", current && "bg-emerald-50/40")}>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-1.5 font-semibold text-navy">{o.store_name}{i === 0 && <Badge tone="green">Lowest</Badge>}{current && <Badge tone="navy">Viewing</Badge>}</p>
+                    <p className="text-sm text-slate-500">{o.city} · updated {timeAgo(o.inventory_updated_at)}</p>
+                  </div>
+                  <p className="num text-right font-display text-lg font-bold text-navy sm:order-3 sm:text-base">{formatPeso(o.price)}</p>
+                  <div className="sm:order-2"><StatusBadge status={o.stock_status} /></div>
+                  <div className="text-right sm:order-4">{!current && <Button variant="outline" size="sm" className="w-full sm:w-28" asChild><Link to={`${base}/${o.listing_id}`}>View offer</Link></Button>}</div>
                 </div>
-                <StatusBadge status={o.stock_status} />
-                <p className="num w-24 text-right font-display font-bold text-navy">{formatPeso(o.price)}</p>
-                {o.listing_id === l.listing_id ? <span className="w-28 text-right text-xs text-slate-500">Viewing</span> : <Button variant="outline" size="sm" className="w-28" asChild><Link to={`${base}/${o.listing_id}`}>View offer</Link></Button>}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
       )}
@@ -311,7 +329,10 @@ export function StoreDirectoryView({ base, title = "Explore Stores" }: { base: s
   const { data, isLoading, error } = useQuery({ queryKey: ["stores", q, city, category], queryFn: () => get<Store[]>(identity("/stores"), { q: q || undefined, city: city || undefined, category: category || undefined }), placeholderData: keepPreviousData });
   return (
     <div>
-      <div className="mb-6"><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Independent local businesses on StockSync.</p></div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+        <div><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Independent local businesses on StockSync.</p></div>
+        {data && <p className="num text-sm text-slate-500"><b className="text-navy">{data.length}</b> {data.length === 1 ? "store" : "stores"}</p>}
+      </div>
       <div className="mb-6 grid gap-3 sm:grid-cols-[1fr_200px_220px]">
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Search stores" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search stores" /></div>
         <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{cities?.map((c) => <option key={c}>{c}</option>)}</Select>
@@ -353,13 +374,15 @@ export function StoreCard({ s, to }: { s: Store; to: string }) {
 export function StoreDetailView({ productBase, back }: { productBase: string; back: string }) {
   const { id } = useParams();
   const [cat, setCat] = useState<number | null>(null);
+  const [find, setFind] = useState("");
   const add = useAddToCart();
   const store = useQuery({ queryKey: ["store", id], queryFn: () => get<Store>(identity(`/stores/${id}`)) });
   const listings = useQuery({ queryKey: ["store-listings", id], queryFn: () => get<Listing[]>(catalog(`/stores/${id}/listings`)) });
   if (store.error) return <ErrorState message={errorMessage(store.error, "Store not found")} />;
   const s = store.data;
   const cats = [...new Map((listings.data ?? []).map((l) => [l.category_id, l.category])).entries()];
-  const shown = (listings.data ?? []).filter((l) => !cat || l.category_id === cat);
+  const term = find.trim().toLowerCase();
+  const shown = (listings.data ?? []).filter((l) => (!cat || l.category_id === cat) && (!term || productTitle(l.name, l.brand).toLowerCase().includes(term)));
   return (
     <div>
       <Link to={back} className="mb-5 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />All stores</Link>
@@ -370,6 +393,11 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
           <div className="flex-1">
             {s ? <><h1 className="text-2xl font-bold">{s.name}</h1><p className="text-sm text-slate-500">{s.business_category} · {s.city}</p></> : <Skeleton className="h-8 w-60" />}
           </div>
+          {s && <div className="flex flex-wrap gap-1.5">
+            {listings.data && <Badge tone="green" className="num">{listings.data.length} products</Badge>}
+            {s.offers_pickup && <Badge><StoreIcon className="h-3 w-3" />Pickup</Badge>}
+            {s.offers_delivery && <Badge tone="blue"><Truck className="h-3 w-3" />Delivery</Badge>}
+          </div>}
         </div>
         {s && <div className="grid gap-4 border-t border-slate-100 px-6 py-4 text-sm text-slate-600 sm:grid-cols-3">
           <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-slate-400" />{s.address}</p>
@@ -378,27 +406,34 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
           {s.business_description && <p className="sm:col-span-3">{s.business_description}</p>}
         </div>}
       </Card>
-      <div className="mt-8 flex flex-wrap gap-2">
-        <Button size="sm" variant={cat === null ? "default" : "outline"} onClick={() => setCat(null)}>All ({listings.data?.length ?? 0})</Button>
-        {cats.map(([cid, name]) => { const I = categoryIcon(name); return <Button key={cid} size="sm" variant={cat === cid ? "default" : "outline"} onClick={() => setCat(cid)}><I />{name}</Button>; })}
+      <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+          <Button size="sm" className="shrink-0" variant={cat === null ? "default" : "outline"} onClick={() => setCat(null)}>All <span className="num opacity-70">{listings.data?.length ?? 0}</span></Button>
+          {cats.map(([cid, name]) => { const I = categoryIcon(name); return <Button key={cid} size="sm" className="shrink-0" variant={cat === cid ? "default" : "outline"} onClick={() => setCat(cat === cid ? null : cid)} aria-pressed={cat === cid}><I />{name}</Button>; })}
+        </div>
+        <div className="relative w-full shrink-0 lg:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input className="h-9 pl-9" placeholder={s ? `Search ${s.name}` : "Search this store"} value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search this store's products" />
+        </div>
       </div>
       <Card className="mt-4">
-        {listings.isLoading ? <div className="p-5"><Skeleton className="h-40" /></div> : shown.length ? (
+        {listings.isLoading ? <div className="divide-y divide-slate-100">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="flex items-center gap-4 px-5 py-3"><Skeleton className="h-14 w-14 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/4" /></div><Skeleton className="h-5 w-16" /></div>)}</div> : shown.length ? (
           <div className="divide-y divide-slate-100">
             {shown.map((l) => (
-              <div key={l.listing_id} className="flex items-center gap-4 px-5 py-3">
+              <div key={l.listing_id} className={cn("flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50/60 sm:gap-4 sm:px-5", l.stock_status === "out_of_stock" && "opacity-60")}>
                 <div className="aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white"><ProductImage src={l.image_url} name={productTitle(l.name, l.brand)} compact /></div>
                 <Link to={`${productBase}/${l.listing_id}`} className="min-w-0 flex-1">
                   <p className="truncate font-medium text-navy hover:text-emerald-700">{productTitle(l.name, l.brand)} <span className="font-normal text-slate-500">{l.unit}</span></p>
                   <p className="text-xs text-slate-500">{l.category}</p>
                 </Link>
                 <StatusBadge status={l.stock_status} className="hidden sm:inline-flex" />
-                <p className="num w-24 text-right font-semibold text-navy">{formatPeso(l.price)}</p>
-                <Button size="icon" variant="outline" disabled={l.stock_status === "out_of_stock"} onClick={() => add(l.listing_id)} aria-label="Add to cart"><Plus /></Button>
+                <p className="num shrink-0 text-right font-semibold text-navy sm:w-24">{formatPeso(l.price)}</p>
+                <Button size="icon" variant="outline" className="shrink-0" disabled={l.stock_status === "out_of_stock"} onClick={() => add(l.listing_id)} aria-label={`Add ${productTitle(l.name, l.brand)} to cart`}><Plus /></Button>
               </div>
             ))}
           </div>
-        ) : <EmptyState title="No products in this category yet" />}
+        ) : <EmptyState icon={term ? Search : undefined} title={term ? `No products match “${find.trim()}”` : "No products in this category yet"}
+              action={term || cat ? <Button variant="outline" size="sm" onClick={() => { setFind(""); setCat(null); }}><X />Show all products</Button> : undefined} />}
       </Card>
     </div>
   );
