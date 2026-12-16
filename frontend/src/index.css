@@ -1,0 +1,44 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-surface text-ink font-sans; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3, h4 { @apply font-display tracking-tight text-navy; }
+  :focus-visible { @apply outline-none ring-2 ring-emerald-500/60 ring-offset-2 ring-offset-white; }
+  ::selection { @apply bg-emerald-200 text-navy; }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .num { font-variant-numeric: tabular-nums; }
+  .grid-bg {
+    background-image: linear-gradient(to right, rgba(20,33,61,0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20,33,61,0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+}
+
+/* ---- Display & accessibility preferences (hooks/a11y.ts) ---- */
+.a11y-reduce-motion *, .a11y-reduce-motion *::before, .a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.a11y-contrast body { color: #0b1220; }
+.a11y-contrast .text-slate-400, .a11y-contrast .text-slate-500 { color: #334155 !important; }
+.a11y-contrast .text-slate-600 { color: #1e293b !important; }
+.a11y-contrast .border-slate-100, .a11y-contrast .border-slate-200, .a11y-contrast .border-slate-200\/80 { border-color: #64748b !important; }
+.a11y-contrast .bg-surface { background-color: #ffffff !important; }
+.a11y-contrast a:not([class*="bg-"]) { text-decoration-line: underline; text-underline-offset: 3px; }
+.a11y-contrast :focus-visible { outline: 3px solid #0b1220 !important; outline-offset: 2px; }
+.a11y-big-targets button, .a11y-big-targets [role="button"], .a11y-big-targets select,
+.a11y-big-targets input:not([type="checkbox"]):not([type="radio"]) { min-height: 48px; }
+.a11y-big-targets nav a { min-height: 44px; }
+.a11y-big-targets input[type="checkbox"], .a11y-big-targets input[type="radio"] { width: 1.4rem; height: 1.4rem; }

@@ -1,0 +1,21 @@
+
+== 1. Stopping analytics worker
+
+== 2. Placing an order while the worker is down
+   order SS-261213-615D1C id=433 status=pending reservation=reserved
+   event published to broker: True; analytics has the order: False
+
+== 3. Restarting the worker; waiting for the queued message to be processed
+   processed after restart: True (3.0s)
+
+== 4. Delivering the same event twice more (duplicate delivery)
+re-published 1 message(s)
+re-published 1 message(s)
+   notifications before/after duplicates: 2/2; processed_events rows: 1
+
+== 5. Cross-service consistency checks
+   order total 1501.00 == analytics total 1501.00: True
+   reserved units 18 == ordered units 18: True
+   inventory rows with negative stock: 0
+
+PASS: no message lost, duplicates ignored, data consistent across services.

@@ -1,0 +1,115 @@
+# StockSync: distributed deployment for local demo.
+#   docker compose up --build        -> http://localhost:8080
+# Five independent API services, four Celery worker groups, a scheduler,
+# PostgreSQL, Redis, RabbitMQ and an nginx gateway.
+
+x-backend: &backend
+  build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+  image: stocksync-backend
+  env_file: .env
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://stocksync:${POSTGRES_PASSWORD:-stocksync}@postgres:5432/stocksync
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: amqp://stocksync:${RABBITMQ_PASSWORD:-stocksync}@rabbitmq:5672//
+    CELERY_RESULT_BACKEND: redis://redis:6379/1
+    IDENTITY_URL: http://identity:8000
+    CATALOG_URL: http://catalog:8000
+    INVENTORY_URL: http://inventory:8000
+    ORDER_URL: http://orders:8000
+    ANALYTICS_URL: http://analytics:8000
+    UPLOAD_DIR: /data/uploads
+  volumes: [uploads:/data/uploads]
+  restart: unless-stopped
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+
+x-api-health: &api-health
+  interval: 10s
+  timeout: 3s
+  retries: 5
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stocksync
+      POSTGRES_USER: stocksync
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stocksync}
+    command: ["postgres", "-c", "max_connections=300"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U stocksync"], interval: 5s, timeout: 3s, retries: 20 }
+    ports: ["5432:5432"]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: stocksync
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-stocksync}
+    ports: ["15672:15672"]   # management UI: watch queues during the demo
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 10s, timeout: 5s, retries: 20 }
+
+  migrate:   # one-shot: apply Alembic migrations, seed demo + benchmark data if empty
+    <<: *backend
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m scripts.bootstrap"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  identity:
+    <<: *backend
+    command: uvicorn services.identity_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+    healthcheck: { <<: *api-health, test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/identity/health')"] }
+
+  catalog:
+    <<: *backend
+    command: uvicorn services.catalog_service.main:app --host 0.0.0.0 --port 8000
+    healthcheck: { <<: *api-health, test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/catalog/health')"] }
+
+  inventory:
+    <<: *backend
+    command: uvicorn services.inventory_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+    healthcheck: { <<: *api-health, test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/inventory/health')"] }
+
+  orders:
+    <<: *backend
+    command: uvicorn services.order_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+    healthcheck: { <<: *api-health, test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/orders/health')"] }
+
+  analytics:
+    <<: *backend
+    command: uvicorn services.analytics_service.main:app --host 0.0.0.0 --port 8000
+    healthcheck: { <<: *api-health, test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/analytics/health')"] }
+
+  worker-relay:      # outbox relay + reservation expiry
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q platform.relay,inventory.jobs -n relay@%h -c 2 --loglevel=INFO
+  worker-catalog:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q catalog.events -n catalog@%h -c 2 --loglevel=INFO
+  worker-orders:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q orders.events -n orders@%h -c 2 --loglevel=INFO
+  worker-analytics:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q analytics.events -n analytics@%h -c 2 --loglevel=INFO
+  beat:
+    <<: *backend
+    command: celery -A workers.celery_app beat --loglevel=INFO -s /tmp/celerybeat-schedule
+
+  gateway:
+    build: { context: ., dockerfile: infrastructure/docker/frontend.Dockerfile }
+    ports: ["8080:80"]
+    volumes: [uploads:/data/uploads:ro]
+    depends_on: [identity, catalog, inventory, orders, analytics]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:

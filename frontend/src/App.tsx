@@ -1,0 +1,151 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Home, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, FileBarChart, FileText, Gauge, History, LayoutDashboard, LayoutGrid, Package, Search, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Store, User, Users, Wallet } from "lucide-react";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { PublicLayout } from "@/layouts/PublicLayout";
+import { DashboardLayout, type NavSection } from "@/layouts/DashboardLayout";
+import Landing from "@/pages/public/Landing";
+import Pricing from "@/pages/public/Pricing";
+import PhotoCredits from "@/pages/public/PhotoCredits";
+import { About, Contact, HowItWorks, PublicProductDetail, PublicProducts, PublicStoreDetail, PublicStores } from "@/pages/public/InfoPages";
+import { Login, RegisterBusiness, RegisterChoice, RegisterCustomer } from "@/pages/public/Auth";
+import { AccessibilityPage, AccountSettingsPage, NotificationsPage, ProfileForm } from "@/pages/shared";
+import * as C from "@/pages/customer/CustomerPages";
+import * as B from "@/pages/business/BusinessCore";
+import * as BM from "@/pages/business/BusinessManage";
+import * as A from "@/pages/admin/AdminPages";
+import { PageHeader } from "@/components/ui/misc";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
+
+const customerNav: NavSection[] = [
+  { items: [{ to: "/app", label: "Overview", icon: LayoutDashboard }] },
+  { title: "Shop", items: [{ to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/search", label: "Search Products", icon: Search }, { to: "/app/categories", label: "Categories", icon: LayoutGrid }, { to: "/app/stores", label: "Store Directory", icon: Store }, { to: "/app/cart", label: "Shopping Cart", icon: ShoppingCart }] },
+  { title: "Orders", items: [{ to: "/app/orders", label: "My Orders", icon: ClipboardList }, { to: "/app/notifications", label: "Notifications", icon: Bell }] },
+  { title: "Account", items: [{ to: "/app/profile", label: "My Profile", icon: User }, { to: "/app/settings", label: "Account Settings", icon: Settings }] },
+];
+const customerTabs = [
+  { to: "/app", label: "Home", icon: Home, end: true }, { to: "/app/marketplace", label: "Shop", icon: ShoppingBag },
+  { to: "/app/cart", label: "Cart", icon: ShoppingCart, badge: "cart" as const }, { to: "/app/orders", label: "Orders", icon: ClipboardList },
+  { to: "/app/settings", label: "Account", icon: User },
+];
+const staffTabs = [
+  { to: "/staff", label: "Store", icon: LayoutDashboard, end: true }, { to: "/staff/orders", label: "Orders", icon: ClipboardList },
+  { to: "/staff/inventory", label: "Stock", icon: Boxes }, { to: "/staff/products", label: "Products", icon: Package },
+  { to: "/staff/notifications", label: "Alerts", icon: Bell },
+];
+const businessNav: NavSection[] = [
+  { items: [{ to: "/business", label: "Overview", icon: LayoutDashboard }, { to: "/business/store", label: "Store Profile", icon: Store }] },
+  { title: "Catalog & stock", items: [{ to: "/business/products", label: "Products", icon: Package }, { to: "/business/inventory", label: "Inventory", icon: Boxes }, { to: "/business/movements", label: "Stock Movements", icon: History }] },
+  { title: "Sales", items: [{ to: "/business/orders", label: "Orders", icon: ClipboardList }, { to: "/business/analytics", label: "Sales Analytics", icon: BarChart3 }, { to: "/business/reports", label: "Inventory Reports", icon: FileBarChart }] },
+  { title: "Manage", items: [{ to: "/business/employees", label: "Employees", icon: Users }, { to: "/business/notifications", label: "Notifications", icon: Bell }, { to: "/business/subscription", label: "Subscription & Billing", icon: CreditCard }, { to: "/business/settings", label: "Business Settings", icon: Settings }] },
+];
+const staffNav: NavSection[] = [
+  { items: [{ to: "/staff", label: "My Store", icon: LayoutDashboard }] },
+  { title: "Work", items: [{ to: "/staff/orders", label: "Orders", icon: ClipboardList }, { to: "/staff/inventory", label: "Inventory", icon: Boxes }, { to: "/staff/products", label: "Products", icon: Package }, { to: "/staff/notifications", label: "Notifications", icon: Bell }] },
+  { title: "Account", items: [{ to: "/staff/settings", label: "Settings", icon: Settings }] },
+];
+const adminNav: NavSection[] = [
+  { items: [{ to: "/admin", label: "Platform Overview", icon: LayoutDashboard }] },
+  { title: "Businesses", items: [{ to: "/admin/applications", label: "Applications", icon: ShieldCheck }, { to: "/admin/businesses", label: "Businesses", icon: Building2 }, { to: "/admin/stores", label: "Stores", icon: Store }] },
+  { title: "People", items: [{ to: "/admin/customers", label: "Customers", icon: Users }, { to: "/admin/accounts", label: "Accounts", icon: User }] },
+  { title: "Insights", items: [{ to: "/admin/analytics", label: "Platform Analytics", icon: Gauge }, { to: "/admin/revenue", label: "Revenue Reports", icon: Wallet }, { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard }, { to: "/admin/activity", label: "Activity Logs", icon: FileText }] },
+  { title: "System", items: [{ to: "/admin/settings", label: "System Settings", icon: Settings }] },
+];
+
+const Profile = () => <div className="space-y-6"><PageHeader title="My Profile" description="Your personal details and default delivery address." /><ProfileForm showAddress /></div>;
+
+export default function App() {
+  const { me, loading } = useAuth();
+  useLiveUpdates(loading ? "loading" : me ? `user-${me.user.id}` : "guest");
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<Landing />} />
+        <Route path="about" element={<About />} />
+        <Route path="how-it-works" element={<HowItWorks />} />
+        <Route path="stores" element={<PublicStores />} />
+        <Route path="stores/:id" element={<PublicStoreDetail />} />
+        <Route path="products" element={<PublicProducts />} />
+        <Route path="products/:id" element={<PublicProductDetail />} />
+        <Route path="pricing" element={<Pricing />} />
+        <Route path="contact" element={<Contact />} />
+        <Route path="accessibility" element={<AccessibilityPage standalone />} />
+        <Route path="photo-credits" element={<PhotoCredits />} />
+        <Route path="login" element={<Login />} />
+        <Route path="register" element={<RegisterChoice />} />
+        <Route path="register/customer" element={<RegisterCustomer />} />
+        <Route path="register/business" element={<RegisterBusiness />} />
+      </Route>
+
+      <Route element={<ProtectedRoute roles={["customer"]} />}>
+        <Route path="app" element={<DashboardLayout sections={customerNav} base="/app" settingsHref="/app/settings" mobileTabs={customerTabs} />}>
+          <Route index element={<C.CustomerOverview />} />
+          <Route path="marketplace" element={<C.CustomerMarketplace />} />
+          <Route path="search" element={<C.CustomerSearch />} />
+          <Route path="products/:id" element={<C.CustomerProduct />} />
+          <Route path="categories" element={<C.CustomerCategories />} />
+          <Route path="stores" element={<C.CustomerStores />} />
+          <Route path="stores/:id" element={<C.CustomerStore />} />
+          <Route path="cart" element={<C.CartPage />} />
+          <Route path="checkout" element={<C.CheckoutPage />} />
+          <Route path="orders" element={<C.MyOrders />} />
+          <Route path="orders/:id" element={<C.OrderTracking />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="settings" element={<AccountSettingsPage showAddress />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={["owner"]} />}>
+        <Route path="business" element={<DashboardLayout sections={businessNav} base="/business" settingsHref="/business/settings" banner={<B.PendingBanner />} topRight={<B.StoreSwitcher />} />}>
+          <Route index element={<B.BusinessOverview />} />
+          <Route path="store" element={<BM.StoreProfilePage />} />
+          <Route path="products" element={<B.ProductsPage />} />
+          <Route path="products/new" element={<B.ProductFormPage />} />
+          <Route path="products/import" element={<B.ImportPage />} />
+          <Route path="products/:id/edit" element={<B.ProductFormPage />} />
+          <Route path="inventory" element={<B.InventoryPage />} />
+          <Route path="movements" element={<B.MovementsPage />} />
+          <Route path="orders" element={<B.OrdersPage />} />
+          <Route path="orders/:id" element={<B.StaffOrderDetail />} />
+          <Route path="employees" element={<BM.EmployeesPage />} />
+          <Route path="analytics" element={<BM.AnalyticsPage />} />
+          <Route path="reports" element={<BM.InventoryReportsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="subscription" element={<BM.SubscriptionPage />} />
+          <Route path="settings" element={<BM.BusinessSettingsPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={["employee"]} />}>
+        <Route path="staff" element={<DashboardLayout sections={staffNav} base="/staff" settingsHref="/staff/settings" topRight={<B.StoreSwitcher />} mobileTabs={staffTabs} />}>
+          <Route index element={<BM.EmployeeOverview />} />
+          <Route path="orders" element={<B.OrdersPage />} />
+          <Route path="orders/:id" element={<B.StaffOrderDetail />} />
+          <Route path="inventory" element={<B.InventoryPage />} />
+          <Route path="products" element={<B.ProductsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="settings" element={<AccountSettingsPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={["admin"]} />}>
+        <Route path="admin" element={<DashboardLayout sections={adminNav} base="/admin" settingsHref="/admin/settings" />}>
+          <Route index element={<A.AdminOverview />} />
+          <Route path="applications" element={<A.AdminApplications />} />
+          <Route path="businesses" element={<A.AdminBusinesses />} />
+          <Route path="stores" element={<A.AdminStores />} />
+          <Route path="customers" element={<A.AdminCustomers />} />
+          <Route path="accounts" element={<A.AdminAccounts />} />
+          <Route path="subscriptions" element={<A.AdminSubscriptions />} />
+          <Route path="analytics" element={<A.AdminAnalytics />} />
+          <Route path="revenue" element={<A.AdminRevenue />} />
+          <Route path="activity" element={<A.AdminActivity />} />
+          <Route path="settings" element={<A.AdminSettings />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

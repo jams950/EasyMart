@@ -1,0 +1,155 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from shared.config import settings
+from shared.db import get_db
+from shared.events import audit
+from shared.schemas import client_ip
+from shared.security import Principal, create_access_token, get_principal, hash_password, verify_password
+
+from .logic import SERVICE, build_principal, emit_store_upserted, start_subscription
+from .models import Business, ContactMessage, Customer, Store, SubscriptionPlan, User
+from .schemas import (AuthOut, BusinessRegisterIn, ContactIn, CustomerRegisterIn, LoginIn, MeOut, PasswordChange,
+                      ProfileUpdate, UserOut)
+
+router = APIRouter(tags=["auth"])
+
+
+def _auth_response(db: Session, user: User, response: Response) -> AuthOut:
+    principal, extra = build_principal(db, user)
+    token = create_access_token(principal)
+    response.set_cookie(settings.cookie_name, token, httponly=True, samesite="strict", secure=settings.cookie_secure,
+                        max_age=settings.jwt_expire_minutes * 60, path="/")
+    return AuthOut(access_token=token, user=UserOut.model_validate(user), business_id=principal.business_id,
+                   store_ids=principal.store_ids, plan=principal.plan, **extra)
+
+
+@router.post("/auth/register/customer", response_model=AuthOut, status_code=201)
+def register_customer(body: CustomerRegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    user = User(email=body.email.lower(), password_hash=hash_password(body.password), full_name=body.full_name,
+                phone=body.phone, role="customer")
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "An account with this email already exists")
+    db.add(Customer(user_id=user.id, city=body.city))
+    audit(db, SERVICE, "customer.registered", entity_type="user", entity_id=user.id, ip=client_ip(request))
+    db.commit()
+    return _auth_response(db, user, response)
+
+
+@router.post("/auth/register/business", response_model=AuthOut, status_code=201)
+def register_business(body: BusinessRegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    plan = db.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == body.plan_code, SubscriptionPlan.is_active))
+    if not plan:
+        raise HTTPException(422, "Unknown subscription plan")
+    user = User(email=body.email.lower(), password_hash=hash_password(body.password), full_name=body.owner_name,
+                phone=body.contact_number, role="owner")
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "An account with this email already exists")
+    biz = Business(owner_user_id=user.id, name=body.business_name, category=body.business_category,
+                   description=body.description, email=body.email.lower(), contact_number=body.contact_number,
+                   supporting_info=body.supporting_info, status="pending")
+    db.add(biz)
+    db.flush()
+    store = Store(business_id=biz.id, name=body.business_name, address=body.store_address, city=body.city,
+                  phone=body.contact_number, opening_hours="8:00 AM - 8:00 PM")
+    db.add(store)
+    db.flush()
+    start_subscription(db, biz, plan, status="trial")
+    emit_store_upserted(db, store, biz)
+    audit(db, SERVICE, "business.registered", entity_type="business", entity_id=biz.id, ip=client_ip(request),
+          details={"name": biz.name, "plan": plan.code})
+    db.commit()
+    db.refresh(biz)
+    return _auth_response(db, user, response)
+
+
+@router.post("/auth/login", response_model=AuthOut)
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    hashed = user.password_hash if user else None
+    # bcrypt is deliberately slow (~0.25 s). Return the DB connection to the pool while
+    # hashing so a burst of logins cannot exhaust the pool and starve other requests.
+    db.rollback()
+    if not user or not verify_password(body.password, hashed):
+        audit(db, SERVICE, "auth.login_failed", details={"email": body.email.lower()}, ip=client_ip(request))
+        db.commit()
+        raise HTTPException(401, "Incorrect email or password")
+    if user.status != "active":
+        raise HTTPException(403, f"This account is {user.status}. Contact StockSync support.")
+    user.last_login_at = datetime.now(timezone.utc)
+    audit(db, SERVICE, "auth.login", entity_type="user", entity_id=user.id, ip=client_ip(request),
+          details={"role": user.role})
+    db.commit()
+    return _auth_response(db, user, response)
+
+
+@router.post("/auth/refresh", response_model=AuthOut)
+def refresh(response: Response, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Re-issue the token with fresh claims (e.g. after a plan change or new store)."""
+    user = db.get(User, principal.user_id)
+    if not user or user.status != "active":
+        raise HTTPException(401, "Account not active")
+    return _auth_response(db, user, response)
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(response: Response):
+    response.delete_cookie(settings.cookie_name, path="/")
+
+
+@router.get("/me", response_model=MeOut)
+def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    user = db.get(User, principal.user_id)
+    if not user:
+        raise HTTPException(404, "User not found")
+    p, extra = build_principal(db, user)
+    return MeOut(user=UserOut.model_validate(user), business_id=p.business_id, store_ids=p.store_ids, plan=p.plan, **extra)
+
+
+@router.patch("/me", response_model=MeOut)
+def update_me(body: ProfileUpdate, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    user = db.get(User, principal.user_id)
+    if body.full_name is not None:
+        user.full_name = body.full_name
+    if body.phone is not None:
+        user.phone = body.phone
+    if user.role == "customer":
+        cust = db.scalar(select(Customer).where(Customer.user_id == user.id))
+        if cust:
+            if body.default_address is not None:
+                cust.default_address = body.default_address
+            if body.city is not None:
+                cust.city = body.city
+    db.commit()
+    return me(principal, db)
+
+
+@router.post("/me/password", status_code=204)
+def change_password(body: PasswordChange, request: Request, principal: Principal = Depends(get_principal),
+                    db: Session = Depends(get_db)):
+    user = db.get(User, principal.user_id)
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(400, "Current password is incorrect")
+    user.password_hash = hash_password(body.new_password)
+    audit(db, SERVICE, "auth.password_changed", principal, "user", user.id, ip=client_ip(request))
+    db.commit()
+
+
+@router.post("/contact", status_code=201)
+def contact(body: ContactIn, db: Session = Depends(get_db)):
+    db.add(ContactMessage(name=body.name, email=body.email, subject=body.subject, message=body.message,
+                          created_at=datetime.now(timezone.utc)))
+    db.commit()
+    return {"message": "Thanks! Our team will get back to you within 1-2 business days."}

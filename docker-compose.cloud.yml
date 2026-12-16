@@ -1,0 +1,90 @@
+# Production-style deployment: PostgreSQL on Supabase, everything else on one server.
+# Images are built and pushed to GitHub Container Registry by .github/workflows/deploy.yml.
+#
+#   On the server:  cp .env.cloud.example .env   (fill in the Supabase URLs and secrets)
+#                   docker compose -f docker-compose.cloud.yml up -d
+#
+# Connection budget: DB_POOL_MODE=transaction keeps no idle connections; each request
+# borrows one from Supabase's pooler only while its transaction runs.
+
+x-backend: &backend
+  image: ghcr.io/${GHCR_OWNER}/stocksync-backend:${IMAGE_TAG:-latest}
+  env_file: .env
+  environment: &backend-env
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: amqp://stocksync:${RABBITMQ_PASSWORD}@rabbitmq:5672//
+    CELERY_RESULT_BACKEND: redis://redis:6379/1
+    IDENTITY_URL: http://identity:8000
+    CATALOG_URL: http://catalog:8000
+    INVENTORY_URL: http://inventory:8000
+    ORDER_URL: http://orders:8000
+    ANALYTICS_URL: http://analytics:8000
+    UPLOAD_DIR: /data/uploads
+  volumes: [uploads:/data/uploads]
+  restart: unless-stopped
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: stocksync
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 10s, timeout: 5s, retries: 20 }
+
+  migrate:   # applies Alembic migrations to Supabase (MIGRATION_DATABASE_URL), seeds demo data once
+    <<: *backend
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m scripts.bootstrap"
+    depends_on: {}
+
+  identity:
+    <<: *backend
+    command: uvicorn services.identity_service.main:app --host 0.0.0.0 --port 8000 --workers 2
+  catalog:
+    <<: *backend
+    command: uvicorn services.catalog_service.main:app --host 0.0.0.0 --port 8000
+  inventory:
+    <<: *backend
+    command: uvicorn services.inventory_service.main:app --host 0.0.0.0 --port 8000
+  orders:
+    <<: *backend
+    command: uvicorn services.order_service.main:app --host 0.0.0.0 --port 8000
+  analytics:
+    <<: *backend
+    command: uvicorn services.analytics_service.main:app --host 0.0.0.0 --port 8000
+
+  worker-relay:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q platform.relay,inventory.jobs -n relay@%h -c 1 --loglevel=INFO
+  worker-catalog:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q catalog.events -n catalog@%h -c 1 --loglevel=INFO
+  worker-orders:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q orders.events -n orders@%h -c 1 --loglevel=INFO
+  worker-analytics:
+    <<: *backend
+    command: celery -A workers.celery_app worker -Q analytics.events -n analytics@%h -c 1 --loglevel=INFO
+  beat:
+    <<: *backend
+    command: celery -A workers.celery_app beat --loglevel=INFO -s /tmp/celerybeat-schedule
+
+  gateway:
+    image: ghcr.io/${GHCR_OWNER}/stocksync-gateway:${IMAGE_TAG:-latest}
+    ports: ["80:80"]
+    volumes: [uploads:/data/uploads:ro]
+    depends_on: [identity, catalog, inventory, orders, analytics]
+    restart: unless-stopped
+
+volumes:
+  uploads:

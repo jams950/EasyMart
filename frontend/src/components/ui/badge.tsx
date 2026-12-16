@@ -1,0 +1,38 @@
+import type { HTMLAttributes } from "react";
+import { cn, titleCase } from "@/utils/format";
+
+const tones = {
+  gray: "bg-slate-100 text-slate-700 ring-slate-200",
+  green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  blue: "bg-blue-50 text-blue-700 ring-blue-200",
+  amber: "bg-amber-50 text-amber-800 ring-amber-200",
+  red: "bg-red-50 text-red-700 ring-red-200",
+  violet: "bg-violet-50 text-violet-700 ring-violet-200",
+  navy: "bg-navy text-white ring-navy",
+};
+export type Tone = keyof typeof tones;
+
+export const Badge = ({ tone = "gray", className, ...p }: HTMLAttributes<HTMLSpanElement> & { tone?: Tone }) => (
+  <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", tones[tone], className)} {...p} />
+);
+
+const STATUS_TONES: Record<string, Tone> = {
+  pending: "amber", confirmed: "blue", preparing: "violet", ready_for_pickup: "green", out_for_delivery: "green",
+  completed: "green", cancelled: "gray", rejected: "red",
+  approved: "green", suspended: "red", active: "green", inactive: "gray", trial: "blue", past_due: "amber",
+  disabled: "gray", in_stock: "green", low_stock: "amber", out_of_stock: "red", archived: "gray",
+  reserved: "blue", released: "gray", committed: "green", expired: "gray", failed: "red",
+  simulated_paid: "green", unpaid: "amber", refunded_simulated: "gray", void: "gray",
+};
+
+const LABELS: Record<string, string> = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock", simulated_paid: "Paid (simulated)", refunded_simulated: "Refunded (simulated)" };
+
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const tone = STATUS_TONES[status] ?? "gray";
+  return (
+    <Badge tone={tone} className={className}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", { gray: "bg-slate-400", green: "bg-emerald-500", blue: "bg-blue-500", amber: "bg-amber-500", red: "bg-red-500", violet: "bg-violet-500", navy: "bg-white" }[tone])} />
+      {LABELS[status] ?? titleCase(status)}
+    </Badge>
+  );
+}

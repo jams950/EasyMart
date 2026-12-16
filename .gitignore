@@ -1,0 +1,10 @@
+.env
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+backend/uploads/
+backend/.env
+.pytest_cache/
+dump.rdb
+*.tsbuildinfo
