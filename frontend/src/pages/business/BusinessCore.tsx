@@ -21,7 +21,7 @@ import { cn, formatDate, formatNumber, formatPeso, timeAgo, titleCase } from "@/
 import { paymentLabel } from "@/utils/format";
 import { productTitle } from "@/utils/format";
 
-export function useBase() { const { me } = useAuth(); return me?.user.role === "employee" ? "/staff" : "/business"; }
+export function useBase() { const { me } = useAuth(); return me?.user.role === "employee" ? "/staff" : me?.user.role === "admin" ? "/admin" : "/business"; }
 export function useIsOwner() { const { me } = useAuth(); return me?.user.role === "owner"; }
 
 export function StoreSwitcher() {
@@ -73,7 +73,7 @@ export function BusinessOverview() {
         <Card>
           <CardHeader><CardTitle>Low stock</CardTitle><Button variant="link" size="sm" asChild><Link to={`${base}/inventory`}>Inventory</Link></Button></CardHeader>
           {low.isLoading ? <TableSkeleton rows={3} /> : low.data?.length ? <div className="divide-y divide-slate-100">{low.data.slice(0, 6).map((i) => (
-            <div key={i.id} className="flex items-center justify-between px-5 py-3 text-sm"><span className="mr-3 truncate text-navy">{i.product_name}</span><Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="num">{i.available_quantity} left</Badge></div>
+            <div key={i.id} className="flex items-center justify-between px-5 py-3 text-sm"><span className="mr-3 truncate text-heading">{i.product_name}</span><Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="num">{i.available_quantity} left</Badge></div>
           ))}</div> : <EmptyState icon={Boxes} title="Stock levels look good" />}
         </Card>
       </div>
@@ -90,10 +90,10 @@ export function RevenueChart({ data, height = "100%" }: { data: { date: string; 
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
         <defs><linearGradient id="rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10B981" stopOpacity={0.25} /><stop offset="100%" stopColor="#10B981" stopOpacity={0} /></linearGradient></defs>
-        <CartesianGrid stroke="#eef2f7" vertical={false} />
-        <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString("en-PH", { month: "short", day: "numeric" })} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} minTickGap={24} />
-        <YAxis tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} width={48} />
-        <Tooltip formatter={(v: number, k) => (k === "revenue" ? formatPeso(v) : v)} labelFormatter={(d) => formatDate(String(d))} contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 12 }} />
+        <CartesianGrid stroke="rgb(148 163 184 / 0.25)" vertical={false} />
+        <XAxis dataKey="date" tickFormatter={(d) => new Date(d).toLocaleDateString("en-PH", { month: "short", day: "numeric" })} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} minTickGap={24} />
+        <YAxis tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} width={48} />
+        <Tooltip formatter={(v: number, k) => (k === "revenue" ? formatPeso(v) : v)} labelFormatter={(d) => formatDate(String(d))} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} />
         <Area type="monotone" dataKey="revenue" stroke="#10B981" strokeWidth={2} fill="url(#rev)" />
       </AreaChart>
     </ResponsiveContainer>
@@ -131,7 +131,7 @@ function ProductsInner({ storeId }: { storeId: number }) {
           <Table head={["Product", "SKU", "Category", "Price", "Stock", "Updated", ""]}>
             {data.map((l) => (
               <tr key={l.listing_id} className="hover:bg-slate-50/60">
-                <Td><div className="flex items-center gap-3"><div className="aspect-square h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white"><ProductImage src={l.image_url} name={productTitle(l.name, l.brand)} compact /></div><div><p className="font-medium text-navy">{productTitle(l.name, l.brand)}</p><p className="text-xs text-slate-500">{l.unit}</p></div></div></Td>
+                <Td><div className="flex items-center gap-3"><div className="aspect-square h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-card"><ProductImage src={l.image_url} name={productTitle(l.name, l.brand)} compact /></div><div><p className="font-medium text-heading">{productTitle(l.name, l.brand)}</p><p className="text-xs text-slate-500">{l.unit}</p></div></div></Td>
                 <Td className="font-mono text-xs text-slate-600">{l.sku}</Td><Td className="text-slate-600">{l.category}</Td>
                 <Td className="num font-semibold">{formatPeso(l.price)}</Td>
                 <Td><div className="flex items-center gap-2"><span className="num">{l.available_quantity}</span><StatusBadge status={l.stock_status} /></div></Td>
@@ -187,7 +187,7 @@ export function ProductFormPage() {
   if (editing && existing.isLoading) return <Skeleton className="h-96 rounded-xl" />;
   return (
     <div className="max-w-3xl">
-      <Link to="/business/products" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />Products</Link>
+      <Link to="/business/products" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />Products</Link>
       <PageHeader title={editing ? "Edit Product" : "Add Product"} description={editing ? "Changes apply to this store's listing only." : "Products are matched to a standardized record so customers can compare prices across stores."} />
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-6">
         <Card><CardHeader><CardTitle>Product information</CardTitle></CardHeader><CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -199,8 +199,8 @@ export function ProductFormPage() {
           <Field label="Description" htmlFor="desc" className="sm:col-span-2"><Textarea id="desc" rows={3} value={v("description")} onChange={set("description")} /></Field>
           <Field label="Product image" htmlFor="img" hint="PNG, JPG or WebP up to 2 MB" className="sm:col-span-2">
             <div className="flex items-center gap-4">
-              <div className="aspect-square h-20 w-20 overflow-hidden rounded-xl border border-slate-200 bg-white"><ProductImage src={image ? URL.createObjectURL(image) : existing.data?.image_url} name={existing.data ? productTitle(existing.data.name, existing.data.brand) : "Product photo preview"} compact /></div>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-navy hover:bg-slate-50"><ImagePlus className="h-4 w-4" />Choose image<input id="img" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setImage(e.target.files?.[0] ?? null)} /></label>
+              <div className="aspect-square h-20 w-20 overflow-hidden rounded-xl border border-slate-200 bg-card"><ProductImage src={image ? URL.createObjectURL(image) : existing.data?.image_url} name={existing.data ? productTitle(existing.data.name, existing.data.brand) : "Product photo preview"} compact /></div>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50"><ImagePlus className="h-4 w-4" />Choose image<input id="img" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setImage(e.target.files?.[0] ?? null)} /></label>
             </div>
           </Field>
         </CardContent></Card>
@@ -230,13 +230,13 @@ export function ImportPage() {
   const sample = "name,brand,unit,category,sku,price,stock,barcode,description\nJasmine Rice,Dinorado,5 kg,Rice & Grains,RICE-5KG,365,40,,Premium jasmine rice\nCorned Beef,Argentina,260 g,Canned Goods,CB-260,62,80,,";
   return (
     <div className="max-w-3xl">
-      <Link to="/business/products" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />Products</Link>
+      <Link to="/business/products" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />Products</Link>
       <PageHeader title="Import Products" description="Upload a CSV to add many products at once. Rows are validated in parallel worker processes for large files." />
       <Card><CardContent className="space-y-4">
         <p className="text-sm text-slate-600">Required columns: <code className="rounded bg-slate-100 px-1">name, category, sku, price, stock</code>. Optional: <code className="rounded bg-slate-100 px-1">brand, unit, barcode, description</code>.</p>
         <Button variant="link" className="h-auto" onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([sample], { type: "text/csv" })); a.download = "stocksync-import-template.csv"; a.click(); }}>Download template</Button>
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-8 text-center hover:border-emerald-400">
-          <Upload className="h-6 w-6 text-slate-400" /><span className="mt-2 text-sm font-medium text-navy">{file ? file.name : "Choose a CSV file"}</span><span className="text-xs text-slate-500">UTF-8, up to 5,000 rows</span>
+          <Upload className="h-6 w-6 text-slate-400" /><span className="mt-2 text-sm font-medium text-heading">{file ? file.name : "Choose a CSV file"}</span><span className="text-xs text-slate-500">UTF-8, up to 5,000 rows</span>
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }} />
         </label>
         <div className="flex gap-2"><Button variant="outline" disabled={!file} loading={m.isPending && m.variables === true} onClick={() => m.mutate(true)}>Validate only</Button><Button disabled={!file} loading={m.isPending && m.variables === false} onClick={() => m.mutate(false)}>Import</Button></div>
@@ -244,7 +244,7 @@ export function ImportPage() {
       {result && (
         <Card className="mt-6"><CardHeader><CardTitle>{result.dry_run ? "Validation result" : "Import result"}</CardTitle><Badge>{result.validation.mode} · {result.validation.workers} worker(s) · {result.validation.elapsed_ms} ms</Badge></CardHeader>
           <CardContent>
-            <div className="grid grid-cols-3 gap-4 text-center"><div><p className="num text-2xl font-bold text-navy">{result.rows}</p><p className="text-xs text-slate-500">rows</p></div><div><p className="num text-2xl font-bold text-emerald-600">{result.valid}</p><p className="text-xs text-slate-500">valid</p></div><div><p className="num text-2xl font-bold text-navy">{result.created}</p><p className="text-xs text-slate-500">created</p></div></div>
+            <div className="grid grid-cols-3 gap-4 text-center"><div><p className="num text-2xl font-bold text-heading">{result.rows}</p><p className="text-xs text-slate-500">rows</p></div><div><p className="num text-2xl font-bold text-emerald-600">{result.valid}</p><p className="text-xs text-slate-500">valid</p></div><div><p className="num text-2xl font-bold text-heading">{result.created}</p><p className="text-xs text-slate-500">created</p></div></div>
             {result.errors.length > 0 && <div className="mt-4 max-h-64 overflow-y-auto rounded-lg border border-red-100 bg-red-50/50 p-3 text-sm">{result.errors.map((e) => <p key={e.row} className="text-red-700"><b>Row {e.row}:</b> {e.errors.join("; ")}</p>)}</div>}
           </CardContent></Card>
       )}
@@ -293,7 +293,7 @@ function InventoryInner({ storeId }: { storeId: number }) {
           <Table head={["Product", "SKU", "Available", "Reserved", "On hand", "Alert at", "Updated", "Actions"]}>
             {data.map((i) => (
               <tr key={i.id} className={cn("hover:bg-slate-50/60", i.is_low_stock && "bg-amber-50/30")}>
-                <Td className="font-medium text-navy">{i.product_name}{i.is_low_stock && <Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="ml-2">{i.available_quantity === 0 ? "Out" : "Low"}</Badge>}</Td>
+                <Td className="font-medium text-heading">{i.product_name}{i.is_low_stock && <Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="ml-2">{i.available_quantity === 0 ? "Out" : "Low"}</Badge>}</Td>
                 <Td className="font-mono text-xs text-slate-600">{i.sku}</Td>
                 <Td className="num font-semibold">{i.available_quantity}</Td><Td className="num text-blue-700">{i.reserved_quantity}</Td><Td className="num text-slate-600">{i.on_hand}</Td>
                 <Td className="num text-slate-500">{i.low_stock_threshold}</Td><Td className="whitespace-nowrap text-xs text-slate-500">{timeAgo(i.updated_at)}</Td>
@@ -313,7 +313,7 @@ function InventoryInner({ storeId }: { storeId: number }) {
         <div className="space-y-4">
           <Field label={adj?.type === "adjustment" ? "Counted available quantity" : "Quantity"} htmlFor="adj-q"><Input id="adj-q" type="number" min={0} step={1} max={adj?.type === "stock_out" ? cur : undefined} autoFocus value={qty} onChange={(e) => setQty(e.target.value)} aria-invalid={!!qtyError} /></Field>
           {qtyError ? <p className="-mt-2 text-sm text-red-600">{qtyError}</p> : after != null && (
-            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="text-slate-500">Available after save</span><span className="num font-semibold text-navy">{cur} → {after}</span></div>
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="text-slate-500">Available after save</span><span className="num font-semibold text-heading">{cur} → {after}</span></div>
           )}
           <Field label="Reason" htmlFor="adj-r"><Input id="adj-r" placeholder={adj?.type === "stock_in" ? "e.g. Supplier delivery" : adj?.type === "stock_out" ? "e.g. Damaged / expired" : "e.g. Monthly cycle count"} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </div>
@@ -339,7 +339,7 @@ function MovementsInner({ storeId }: { storeId: number }) {
         {isLoading ? <TableSkeleton /> : data?.items.length ? (<>
           <Table head={["When", "Product", "Type", "Change", "Available after", "Reserved after", "Reason / reference"]}>
             {data.items.map((m) => (
-              <tr key={m.id}><Td className="whitespace-nowrap text-xs text-slate-500">{formatDate(m.created_at, true)}</Td><Td className="font-medium text-navy">{m.product_name}</Td>
+              <tr key={m.id}><Td className="whitespace-nowrap text-xs text-slate-500">{formatDate(m.created_at, true)}</Td><Td className="font-medium text-heading">{m.product_name}</Td>
                 <Td><Badge tone={tone(m.movement_type)}>{titleCase(m.movement_type)}</Badge></Td>
                 <Td className={cn("num font-semibold", m.quantity > 0 ? "text-emerald-600" : m.quantity < 0 ? "text-red-600" : "text-slate-500")}>{m.quantity > 0 ? `+${m.quantity}` : m.quantity}</Td>
                 <Td className="num">{m.available_after}</Td><Td className="num text-slate-500">{m.reserved_after}</Td>
@@ -354,24 +354,24 @@ function MovementsInner({ storeId }: { storeId: number }) {
 }
 
 // ------------------------------------------------------------------ Orders
-export function OrdersTable({ rows, base }: { rows: Order[]; base: string }) {
+export function OrdersTable({ rows, base, showStore }: { rows: Order[]; base: string; showStore?: boolean }) {
   return (
     <>
       {/* phones: one tappable card per order */}
       <div className="divide-y divide-slate-100 sm:hidden">
         {rows.map((o) => (
           <Link key={o.id} to={`${base}/orders/${o.id}`} className="block px-4 py-3 active:bg-slate-50">
-            <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-navy">{o.order_number}</span><StatusBadge status={o.status} /></div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-sm"><span className="truncate text-ink">{o.customer_name}</span><span className="num font-semibold">{formatPeso(o.total)}</span></div>
+            <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-heading">{o.order_number}</span><StatusBadge status={o.status} /></div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-sm"><span className="truncate text-ink">{o.customer_name}{showStore && <span className="text-slate-500"> · {o.store_name}</span>}</span><span className="num font-semibold">{formatPeso(o.total)}</span></div>
             <p className="mt-0.5 text-xs text-slate-500">{o.fulfillment_type === "delivery" ? "Delivery" : "Pickup"} · {o.item_count} item(s) · {timeAgo(o.created_at)}</p>
           </Link>
         ))}
       </div>
       <div className="hidden sm:block">
-        <Table head={["Order", "Customer", "Placed", "Type", "Items", "Total", "Status", ""]}>
+        <Table head={["Order", "Customer", ...(showStore ? ["Store"] : []), "Placed", "Type", "Items", "Total", "Status", ""]}>
           {rows.map((o) => (
             <tr key={o.id} className="hover:bg-slate-50/60">
-              <Td className="font-medium text-navy">{o.order_number}</Td><Td>{o.customer_name}</Td>
+              <Td className="font-medium text-heading">{o.order_number}</Td><Td>{o.customer_name}</Td>{showStore && <Td className="text-slate-600">{o.store_name}</Td>}
               <Td className="whitespace-nowrap text-xs text-slate-500">{timeAgo(o.created_at)}</Td>
               <Td><Badge>{o.fulfillment_type === "delivery" ? "Delivery" : "Pickup"}</Badge></Td>
               <Td className="num">{o.item_count}</Td><Td className="num font-semibold">{formatPeso(o.total)}</Td><Td><StatusBadge status={o.status} /></Td>
@@ -417,6 +417,7 @@ const ACTIONS: Record<string, { label: string; variant: "default" | "accent" | "
 };
 
 export function StaffOrderDetail() {
+  const { me } = useAuth();
   const { id } = useParams();
   const base = useBase();
   const qc = useQueryClient();
@@ -430,14 +431,16 @@ export function StaffOrderDetail() {
   });
   if (isLoading) return <Skeleton className="h-96 rounded-xl" />;
   if (error || !o) return <ErrorState message={errorMessage(error, "Order not found")} />;
-  const allowed = (o.allowed_transitions ?? []).filter((s) => !(s === "ready_for_pickup" && o.fulfillment_type !== "pickup") && !(s === "out_for_delivery" && o.fulfillment_type !== "delivery"));
+  const isAdmin = me?.user.role === "admin";
+  // Admins can only cancel (the server enforces this too); preparing and handing over is the store's job.
+  const allowed = (o.allowed_transitions ?? []).filter((s) => !(s === "ready_for_pickup" && o.fulfillment_type !== "pickup") && !(s === "out_for_delivery" && o.fulfillment_type !== "delivery") && (!isAdmin || s === "cancelled"));
   return (
     <div>
-      <Link to={`${base}/orders`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />Orders</Link>
+      <Link to={`${base}/orders`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />Orders</Link>
       <PageHeader title={`Order ${o.order_number}`} description={<>{o.customer_name}{o.customer_phone && <> · <a href={`tel:${o.customer_phone}`} className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"><Phone className="h-3.5 w-3.5" />{o.customer_phone}</a></>} · placed {formatDate(o.created_at, true)}</>} actions={<StatusBadge status={o.status} />} />
       {allowed.length > 0 && (
         <Card className="mb-6 flex flex-wrap items-center gap-2 border-l-4 border-l-emerald-500 p-4">
-          <span className="mr-2 text-sm font-semibold text-navy">Next step{o.fulfillment_type === "delivery" ? " · Delivery" : " · Pickup"}</span>
+          <span className="mr-2 text-sm font-semibold text-heading">Next step{o.fulfillment_type === "delivery" ? " · Delivery" : " · Pickup"}</span>
           {allowed.sort((a, b) => (ACTIONS[a]!.variant === "destructive" || a === "cancelled" ? 1 : 0) - (ACTIONS[b]!.variant === "destructive" || b === "cancelled" ? 1 : 0)).map((s) => (
             <Button key={s} variant={ACTIONS[s]!.variant} loading={m.isPending && m.variables?.status === s} onClick={() => (s === "rejected" || s === "cancelled" ? setReasonFor(s) : m.mutate({ status: s }))}>{ACTIONS[s]!.label}</Button>
           ))}
@@ -447,9 +450,9 @@ export function StaffOrderDetail() {
         <Card>
           <CardHeader><CardTitle>Items to prepare</CardTitle><Badge tone={o.reservation_status === "reserved" ? "blue" : "gray"}>Stock {o.reservation_status}</Badge></CardHeader>
           <Table head={["Product", "SKU", "Qty", "Price", "Total"]}>
-            {o.items?.map((i) => <tr key={i.id}><Td className="font-medium text-navy">{i.product_name}</Td><Td className="font-mono text-xs">{i.sku}</Td><Td className="num font-semibold">{i.quantity}</Td><Td className="num">{formatPeso(i.unit_price)}</Td><Td className="num">{formatPeso(i.line_total)}</Td></tr>)}
+            {o.items?.map((i) => <tr key={i.id}><Td className="font-medium text-heading">{i.product_name}</Td><Td className="font-mono text-xs">{i.sku}</Td><Td className="num font-semibold">{i.quantity}</Td><Td className="num">{formatPeso(i.unit_price)}</Td><Td className="num">{formatPeso(i.line_total)}</Td></tr>)}
           </Table>
-          <div className="flex justify-end gap-8 border-t border-slate-100 px-5 py-4 text-sm"><span className="text-slate-500">Delivery fee <span className="num ml-1 text-ink">{formatPeso(o.delivery_fee)}</span></span><span className="font-display font-bold text-navy">Total <span className="num ml-1">{formatPeso(o.total)}</span></span></div>
+          <div className="flex justify-end gap-8 border-t border-slate-100 px-5 py-4 text-sm"><span className="text-slate-500">Delivery fee <span className="num ml-1 text-ink">{formatPeso(o.delivery_fee)}</span></span><span className="font-display font-bold text-heading">Total <span className="num ml-1">{formatPeso(o.total)}</span></span></div>
         </Card>
         <div className="space-y-6">
           <Card><CardHeader><CardTitle>{o.fulfillment_type === "delivery" ? "Delivery details" : "Pickup"}</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-slate-600">

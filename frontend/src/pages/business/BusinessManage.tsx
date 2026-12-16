@@ -19,7 +19,7 @@ import { AccessibilitySettings, PasswordForm, ProfileForm } from "@/pages/shared
 import { formatDate, formatNumber, formatPeso, pctChange, titleCase } from "@/utils/format";
 import { OrdersTable, RevenueChart } from "./BusinessCore";
 
-const PIE = ["#10B981", "#14213D", "#3B82F6", "#F59E0B", "#94A3B8", "#EF4444", "#8B5CF6", "#06B6D4"];
+const PIE = ["#10B981", "#64748B", "#3B82F6", "#F59E0B", "#94A3B8", "#EF4444", "#8B5CF6", "#06B6D4"];
 
 function UpgradeCard({ feature, plan = "Growth" }: { feature: string; plan?: string }) {
   return (
@@ -68,21 +68,21 @@ export function AnalyticsPage() {
         <Card><CardHeader><CardTitle>Top products</CardTitle></CardHeader>
           <CardContent className="h-80">{data?.top_products.length ? (
             <ResponsiveContainer width="100%" height="100%"><BarChart data={data.top_products} layout="vertical" margin={{ left: 8 }}>
-              <CartesianGrid stroke="#eef2f7" horizontal={false} /><XAxis type="number" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-              <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 11, fill: "#334155" }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v: number, k) => (k === "revenue" ? formatPeso(v) : `${v} units`)} contentStyle={{ borderRadius: 10, fontSize: 12 }} />
-              <Bar dataKey="units" fill="#14213D" radius={[0, 4, 4, 0]} barSize={16} /></BarChart></ResponsiveContainer>
+              <CartesianGrid stroke="rgb(148 163 184 / 0.25)" horizontal={false} /><XAxis type="number" tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
+              <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
+              <Tooltip formatter={(v: number, k) => (k === "revenue" ? formatPeso(v) : `${v} units`)} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} />
+              <Bar dataKey="units" fill="#3B82F6" radius={[0, 4, 4, 0]} barSize={16} /></BarChart></ResponsiveContainer>
           ) : <EmptyState icon={Package} title="No sales in this period" />}</CardContent></Card>
         <Card><CardHeader><CardTitle>Order status</CardTitle></CardHeader>
           <CardContent className="flex h-80 items-center gap-4">{data?.status_breakdown.length ? (<>
             <ResponsiveContainer width="55%" height="100%"><PieChart><Pie data={data.status_breakdown} dataKey="count" nameKey="status" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
-              {data.status_breakdown.map((_, i) => <Cell key={i} fill={PIE[i % PIE.length]} />)}</Pie><Tooltip formatter={(v: number, n) => [v, titleCase(String(n))]} contentStyle={{ borderRadius: 10, fontSize: 12 }} /></PieChart></ResponsiveContainer>
+              {data.status_breakdown.map((_, i) => <Cell key={i} fill={PIE[i % PIE.length]} />)}</Pie><Tooltip formatter={(v: number, n) => [v, titleCase(String(n))]} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} /></PieChart></ResponsiveContainer>
             <ul className="flex-1 space-y-2 text-sm">{data.status_breakdown.map((x, i) => <li key={x.status} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: PIE[i % PIE.length] }} />{titleCase(x.status)}<span className="num ml-auto font-semibold">{x.count}</span></li>)}</ul>
           </>) : <EmptyState title="No orders yet" />}</CardContent></Card>
       </div>
       {data && data.by_store.length > 1 && (
         <Card className="mt-6"><CardHeader><CardTitle>Revenue by store</CardTitle></CardHeader>
-          <Table head={["Store", "Revenue"]}>{data.by_store.map((b) => <tr key={b.store}><Td className="font-medium text-navy">{b.store}</Td><Td className="num font-semibold">{formatPeso(b.revenue)}</Td></tr>)}</Table></Card>
+          <Table head={["Store", "Revenue"]}>{data.by_store.map((b) => <tr key={b.store}><Td className="font-medium text-heading">{b.store}</Td><Td className="num font-semibold">{formatPeso(b.revenue)}</Td></tr>)}</Table></Card>
       )}
     </div>
   );
@@ -112,12 +112,12 @@ export function InventoryReportsPage() {
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card><CardHeader><CardTitle>Best sellers</CardTitle><CardDescription>Units sold through completed orders</CardDescription></CardHeader>
-          {isLoading ? <TableSkeleton /> : <Table head={["Product", "Sold", "Available"]}>{data?.top_sellers.map((t) => <tr key={t.sku}><Td className="font-medium text-navy">{t.product_name}</Td><Td className="num font-semibold">{t.units_sold}</Td><Td className="num">{t.available}</Td></tr>)}</Table>}</Card>
+          {isLoading ? <TableSkeleton /> : <Table head={["Product", "Sold", "Available"]}>{data?.top_sellers.map((t) => <tr key={t.sku}><Td className="font-medium text-heading">{t.product_name}</Td><Td className="num font-semibold">{t.units_sold}</Td><Td className="num">{t.available}</Td></tr>)}</Table>}</Card>
         <Card><CardHeader><CardTitle>Restock list</CardTitle><CardDescription>At or below the alert threshold</CardDescription></CardHeader>
-          {data?.low_stock.length ? <Table head={["Product", "Available", "Alert at"]}>{data.low_stock.map((i) => <tr key={i.id}><Td className="font-medium text-navy">{i.product_name}</Td><Td><Badge tone={i.available_quantity ? "amber" : "red"} className="num">{i.available_quantity}</Badge></Td><Td className="num">{i.low_stock_threshold}</Td></tr>)}</Table> : <EmptyState icon={Boxes} title="Nothing to restock" />}</Card>
+          {data?.low_stock.length ? <Table head={["Product", "Available", "Alert at"]}>{data.low_stock.map((i) => <tr key={i.id}><Td className="font-medium text-heading">{i.product_name}</Td><Td><Badge tone={i.available_quantity ? "amber" : "red"} className="num">{i.available_quantity}</Badge></Td><Td className="num">{i.low_stock_threshold}</Td></tr>)}</Table> : <EmptyState icon={Boxes} title="Nothing to restock" />}</Card>
       </div>
       {data && <Card className="mt-6"><CardHeader><CardTitle>Movements in the last 30 days</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-6">
-        {Object.entries(data.movements_30d).map(([k, v]) => <div key={k}><p className="text-xs uppercase tracking-wide text-slate-500">{titleCase(k)}</p><p className="num font-display text-xl font-bold text-navy">{formatNumber(v)}</p></div>)}
+        {Object.entries(data.movements_30d).map(([k, v]) => <div key={k}><p className="text-xs uppercase tracking-wide text-slate-500">{titleCase(k)}</p><p className="num font-display text-xl font-bold text-heading">{formatNumber(v)}</p></div>)}
       </CardContent></Card>}
     </div>
   );
@@ -144,7 +144,7 @@ export function EmployeesPage() {
         {isLoading ? <TableSkeleton /> : data?.length ? (
           <Table head={["Name", "Email", "Store", "Position", "Status", ""]}>
             {data.map((e) => (
-              <tr key={e.id}><Td className="font-medium text-navy">{e.full_name}</Td><Td className="text-slate-600">{e.email}</Td>
+              <tr key={e.id}><Td className="font-medium text-heading">{e.full_name}</Td><Td className="text-slate-600">{e.email}</Td>
                 <Td>{(stores?.length ?? 0) > 1 ? <Select className="h-8 w-48 text-xs" value={e.store_id} onChange={(ev) => move.mutate({ e, store: Number(ev.target.value) })}>{stores?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select> : e.store_name}</Td>
                 <Td className="text-slate-600">{e.position}</Td><Td><StatusBadge status={e.is_active ? "active" : "disabled"} /></Td>
                 <Td><Button size="sm" variant="outline" loading={toggle.isPending && toggle.variables?.id === e.id} onClick={() => toggle.mutate(e)}>{e.is_active ? "Deactivate" : "Reactivate"}</Button></Td></tr>
@@ -183,10 +183,10 @@ export function SubscriptionPage() {
       <PageHeader title="Subscription & Billing" description="Billing is simulated in this version: plan changes take effect immediately and no payment is collected." />
       {isLoading ? <Skeleton className="h-40 rounded-xl" /> : sub && (
         <Card className="mb-8"><CardContent className="grid grid-cols-1 gap-6 sm:grid-cols-4">
-          <div><p className="text-xs uppercase tracking-wide text-slate-500">Current plan</p><p className="mt-1 font-display text-2xl font-bold text-navy">{sub.plan.name}</p><StatusBadge status={sub.status} /></div>
-          <div><p className="text-xs uppercase tracking-wide text-slate-500">Price</p><p className="num mt-1 font-display text-2xl font-bold text-navy">{formatPeso(sub.plan.monthly_price)}</p><p className="text-xs text-slate-500">per month</p></div>
-          <div><p className="text-xs uppercase tracking-wide text-slate-500">Current period</p><p className="mt-1 text-sm font-medium text-navy">{formatDate(sub.current_period_start)} – {formatDate(sub.current_period_end)}</p></div>
-          <div><p className="text-xs uppercase tracking-wide text-slate-500">Usage</p><p className="num mt-1 text-sm text-navy">{data!.usage.stores} / {sub.plan.max_stores} stores</p><p className="num text-sm text-navy">{data!.usage.employees} / {sub.plan.max_employees} employees</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Current plan</p><p className="mt-1 font-display text-2xl font-bold text-heading">{sub.plan.name}</p><StatusBadge status={sub.status} /></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Price</p><p className="num mt-1 font-display text-2xl font-bold text-heading">{formatPeso(sub.plan.monthly_price)}</p><p className="text-xs text-slate-500">per month</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Current period</p><p className="mt-1 text-sm font-medium text-heading">{formatDate(sub.current_period_start)} – {formatDate(sub.current_period_end)}</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-slate-500">Usage</p><p className="num mt-1 text-sm text-heading">{data!.usage.stores} / {sub.plan.max_stores} stores</p><p className="num text-sm text-heading">{data!.usage.employees} / {sub.plan.max_employees} employees</p></div>
         </CardContent></Card>
       )}
       <PlanGrid current={sub?.plan.code} onChoose={(c) => change.mutate(c)} choosing={change.isPending ? change.variables : null} />
@@ -217,7 +217,7 @@ export function StoreProfilePage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {stores?.map((s) => (
             <Card key={s.id} className="p-5">
-              <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-navy text-white"><StoreIcon className="h-5 w-5" /></span><div><p className="font-semibold text-navy">{s.name}</p><p className="text-xs text-slate-500">Store #{s.id}</p></div></div><StatusBadge status={s.status} /></div>
+              <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-navy text-white"><StoreIcon className="h-5 w-5" /></span><div><p className="font-semibold text-heading">{s.name}</p><p className="text-xs text-slate-500">Store #{s.id}</p></div></div><StatusBadge status={s.status} /></div>
               <div className="mt-4 space-y-1.5 text-sm text-slate-600"><p className="flex gap-2"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{s.address}, {s.city}</p><p>☎ {s.phone ?? "—"} · {s.opening_hours}</p></div>
               <div className="mt-3 flex gap-1.5">{s.offers_pickup && <Badge>Pickup</Badge>}{s.offers_delivery && <Badge tone="blue">Delivery</Badge>}</div>
               {me?.user.role === "owner" && <Button className="mt-4" variant="outline" size="sm" onClick={() => open(s)}>Edit store</Button>}
@@ -258,7 +258,7 @@ export function BusinessSettingsPage() {
             {biz.status_reason && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Note from StockSync: {biz.status_reason}</p>}
             <div className="mb-6 flex items-center gap-4">
               <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-2xl bg-navy font-display text-2xl font-bold text-white">{biz.logo_url ? <img src={biz.logo_url} alt="" className="h-full w-full object-cover" /> : biz.name[0]}</span>
-              <label className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-navy hover:bg-slate-50">{logo.isPending ? "Uploading…" : "Change logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => e.target.files?.[0] && logo.mutate(e.target.files[0])} /></label>
+              <label className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50">{logo.isPending ? "Uploading…" : "Change logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => e.target.files?.[0] && logo.mutate(e.target.files[0])} /></label>
             </div>
             <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
               <Field label="Business name" htmlFor="b-n"><Input id="b-n" value={v("name")} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>

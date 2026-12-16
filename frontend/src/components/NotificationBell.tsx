@@ -12,21 +12,21 @@ export function NotificationBell({ allHref }: { allHref: string }) {
   const readAll = useMutation({ mutationFn: () => post(analytics("/notifications/read-all")), onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }) });
   return (
     <DM.Root>
-      <DM.Trigger className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-navy" aria-label="Notifications">
+      <DM.Trigger className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-heading" aria-label="Notifications">
         <Bell className="h-5 w-5" />
         {!!data?.unread && <span className="num absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white">{data.unread > 9 ? "9+" : data.unread}</span>}
       </DM.Trigger>
       <DM.Portal>
-        <DM.Content align="end" sideOffset={8} className="z-50 w-[340px] rounded-xl border border-slate-200 bg-white shadow-lift animate-fade-in">
+        <DM.Content align="end" sideOffset={8} className="z-50 w-[340px] rounded-xl border border-slate-200 bg-card shadow-lift animate-fade-in">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <p className="font-display text-sm font-semibold text-navy">Notifications</p>
+            <p className="font-display text-sm font-semibold text-heading">Notifications</p>
             {!!data?.unread && <button className="text-xs font-medium text-emerald-700 hover:underline" onClick={() => readAll.mutate()}>Mark all read</button>}
           </div>
           <div className="max-h-80 overflow-y-auto">
             {data?.items.length ? data.items.map((n) => (
               <DM.Item key={n.id} asChild>
                 <Link to={n.link ?? allHref} className={cn("block border-b border-slate-50 px-4 py-3 outline-none hover:bg-slate-50 focus:bg-slate-50", !n.is_read && "bg-emerald-50/40")}>
-                  <p className="text-sm font-medium text-navy">{n.title}</p>
+                  <p className="text-sm font-medium text-heading">{n.title}</p>
                   <p className="line-clamp-2 text-xs text-slate-500">{n.body}</p>
                   <p className="mt-1 text-[11px] text-slate-400">{timeAgo(n.created_at)}</p>
                 </Link>

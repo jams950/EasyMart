@@ -80,18 +80,18 @@ export default function PhotoCredits() {
               <h2 id={`credits-${folder}`} className="text-lg font-semibold">{folder}</h2>
               <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {credits.map((c) => (
-                  <li key={c.file} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-3 shadow-card">
-                    <div className="aspect-square h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white">
+                  <li key={c.file} className="flex gap-4 rounded-xl border border-slate-200 bg-card p-3 shadow-card">
+                    <div className="aspect-square h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-card">
                       <img src={`/product-images/${c.file}`} alt={photoName(c.file)} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                     </div>
                     <div className="min-w-0 text-sm">
-                      <p className="font-semibold text-navy">{photoName(c.file)}</p>
+                      <p className="font-semibold text-heading">{photoName(c.file)}</p>
                       <p className="mt-0.5 text-slate-600"><span className="text-slate-400">By </span>{c.author || "Unknown author"}</p>
                       <p className="mt-1">
                         {c.license_url
                           ? <a href={c.license_url} target="_blank" rel="noopener noreferrer license" className="font-medium text-emerald-700 underline-offset-2 hover:underline">{c.license || "Licence"}</a>
                           : <span className="font-medium text-slate-700">{c.license || "Licence not stated"}</span>}
-                        {c.source && <> · <a href={c.source} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-slate-500 underline-offset-2 hover:text-navy hover:underline">Source<ExternalLink className="h-3 w-3" /></a></>}
+                        {c.source && <> · <a href={c.source} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-slate-500 underline-offset-2 hover:text-heading hover:underline">Source<ExternalLink className="h-3 w-3" /></a></>}
                       </p>
                       {c.changes && <p className="mt-1 text-xs text-slate-400">Changes: {c.changes}</p>}
                     </div>
@@ -102,6 +102,15 @@ export default function PhotoCredits() {
           ))}
         </div>
       )}
+      <section aria-labelledby="credits-art" className="mt-12 rounded-xl border border-slate-200 bg-card p-5 text-sm shadow-card">
+        <h2 id="credits-art" className="text-lg font-semibold">Illustrations and payment logos</h2>
+        <ul className="mt-3 space-y-2 text-slate-600">
+          <li>Category and empty-state 3D illustrations: <a className="font-medium text-primary hover:underline" href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noopener noreferrer">Fluent Emoji</a> by Microsoft, <a className="text-primary hover:underline" href="https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE" target="_blank" rel="noopener noreferrer license">MIT License</a>. Resized to WebP.</li>
+          <li>GCash, Visa and Mastercard logos: Wikimedia Commons, public domain (not eligible for copyright). Trademarks of their owners.</li>
+          <li>Maya logo: Maya Bank, Inc. / PayMaya Philippines, Inc., via Wikimedia Commons, <a className="text-primary hover:underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer license">CC BY 4.0</a>. Trademark of its owner.</li>
+          <li>Logos are shown only to identify simulated payment options. StockSync is not affiliated with these companies and processes no real payments.</li>
+        </ul>
+      </section>
     </div>
   );
 }

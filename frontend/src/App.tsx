@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Home, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, FileBarChart, FileText, Gauge, History, LayoutDashboard, LayoutGrid, Package, Search, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Store, User, Users, Wallet } from "lucide-react";
+import { Home, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, FileBarChart, FileText, Gauge, History, LayoutDashboard, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Store, Tags, User, Users, Wallet } from "lucide-react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { DashboardLayout, type NavSection } from "@/layouts/DashboardLayout";
@@ -13,15 +13,15 @@ import * as C from "@/pages/customer/CustomerPages";
 import * as B from "@/pages/business/BusinessCore";
 import * as BM from "@/pages/business/BusinessManage";
 import * as A from "@/pages/admin/AdminPages";
+import * as AM from "@/pages/admin/AdminMarketplace";
 import { PageHeader } from "@/components/ui/misc";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 
 const customerNav: NavSection[] = [
-  { items: [{ to: "/app", label: "Overview", icon: LayoutDashboard }] },
-  { title: "Shop", items: [{ to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/search", label: "Search Products", icon: Search }, { to: "/app/categories", label: "Categories", icon: LayoutGrid }, { to: "/app/stores", label: "Store Directory", icon: Store }, { to: "/app/cart", label: "Shopping Cart", icon: ShoppingCart }] },
-  { title: "Orders", items: [{ to: "/app/orders", label: "My Orders", icon: ClipboardList }, { to: "/app/notifications", label: "Notifications", icon: Bell }] },
-  { title: "Account", items: [{ to: "/app/profile", label: "My Profile", icon: User }, { to: "/app/settings", label: "Account Settings", icon: Settings }] },
+  // Cart, notifications, profile and settings live in the top bar, so the sidebar only lists places to shop.
+  { title: "Shop", items: [{ to: "/app", label: "Overview", icon: LayoutDashboard }, { to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/stores", label: "Store Directory", icon: Store }] },
+  { title: "Orders", items: [{ to: "/app/orders", label: "My Orders", icon: ClipboardList }] },
 ];
 const customerTabs = [
   { to: "/app", label: "Home", icon: Home, end: true }, { to: "/app/marketplace", label: "Shop", icon: ShoppingBag },
@@ -45,10 +45,11 @@ const staffNav: NavSection[] = [
   { title: "Account", items: [{ to: "/staff/settings", label: "Settings", icon: Settings }] },
 ];
 const adminNav: NavSection[] = [
-  { items: [{ to: "/admin", label: "Platform Overview", icon: LayoutDashboard }] },
-  { title: "Businesses", items: [{ to: "/admin/applications", label: "Applications", icon: ShieldCheck }, { to: "/admin/businesses", label: "Businesses", icon: Building2 }, { to: "/admin/stores", label: "Stores", icon: Store }] },
-  { title: "People", items: [{ to: "/admin/customers", label: "Customers", icon: Users }, { to: "/admin/accounts", label: "Accounts", icon: User }] },
-  { title: "Insights", items: [{ to: "/admin/analytics", label: "Platform Analytics", icon: Gauge }, { to: "/admin/revenue", label: "Revenue Reports", icon: Wallet }, { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard }, { to: "/admin/activity", label: "Activity Logs", icon: FileText }] },
+  { items: [{ to: "/admin", label: "Admin Dashboard", icon: LayoutDashboard }] },
+  { title: "Marketplace", items: [{ to: "/admin/stores", label: "Manage Stores", icon: Store }, { to: "/admin/products", label: "Manage Products", icon: Package }, { to: "/admin/categories", label: "Manage Categories", icon: Tags }, { to: "/admin/orders", label: "Manage Orders", icon: ClipboardList }, { to: "/admin/inventory", label: "Inventory Management", icon: Boxes }] },
+  { title: "People", items: [{ to: "/admin/customers", label: "Manage Customers", icon: Users }, { to: "/admin/accounts", label: "All Accounts", icon: User }] },
+  { title: "Businesses", items: [{ to: "/admin/applications", label: "Applications", icon: ShieldCheck }, { to: "/admin/businesses", label: "Businesses", icon: Building2 }, { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard }] },
+  { title: "Insights", items: [{ to: "/admin/analytics", label: "Platform Analytics", icon: Gauge }, { to: "/admin/revenue", label: "Revenue Reports", icon: Wallet }, { to: "/admin/activity", label: "Activity Logs", icon: FileText }] },
   { title: "System", items: [{ to: "/admin/settings", label: "System Settings", icon: Settings }] },
 ];
 
@@ -78,7 +79,7 @@ export default function App() {
       </Route>
 
       <Route element={<ProtectedRoute roles={["customer"]} />}>
-        <Route path="app" element={<DashboardLayout sections={customerNav} base="/app" settingsHref="/app/settings" mobileTabs={customerTabs} />}>
+        <Route path="app" element={<DashboardLayout sections={customerNav} base="/app" settingsHref="/app/settings" profileHref="/app/profile" mobileTabs={customerTabs} />}>
           <Route index element={<C.CustomerOverview />} />
           <Route path="marketplace" element={<C.CustomerMarketplace />} />
           <Route path="search" element={<C.CustomerSearch />} />
@@ -141,6 +142,11 @@ export default function App() {
           <Route path="analytics" element={<A.AdminAnalytics />} />
           <Route path="revenue" element={<A.AdminRevenue />} />
           <Route path="activity" element={<A.AdminActivity />} />
+          <Route path="products" element={<AM.AdminProducts />} />
+          <Route path="categories" element={<AM.AdminCategories />} />
+          <Route path="orders" element={<AM.AdminOrders />} />
+          <Route path="orders/:id" element={<B.StaffOrderDetail />} />
+          <Route path="inventory" element={<AM.AdminInventory />} />
           <Route path="settings" element={<A.AdminSettings />} />
           <Route path="notifications" element={<NotificationsPage />} />
         </Route>

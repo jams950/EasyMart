@@ -5,17 +5,17 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/utils/format";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-navy text-white hover:bg-navy-700 shadow-sm",
-        accent: "bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm",
-        outline: "border border-slate-200 bg-white text-navy hover:bg-slate-50",
-        ghost: "text-slate-600 hover:bg-slate-100 hover:text-navy",
-        soft: "bg-sky-soft text-navy hover:bg-blue-100",
-        destructive: "bg-red-600 text-white hover:bg-red-700",
-        link: "text-emerald-700 underline-offset-4 hover:underline px-0",
+        default: "bg-primary text-primary-fg hover:bg-primary-hover shadow-sm",
+        accent: "bg-shop text-shop-fg hover:bg-shop-hover shadow-sm",
+        outline: "border border-slate-200 bg-card text-heading hover:bg-slate-50",
+        ghost: "text-slate-600 hover:bg-slate-100 hover:text-heading",
+        soft: "bg-sky-soft text-heading hover:bg-blue-100",
+        destructive: "bg-red-600 text-white hover:bg-red-500",
+        link: "text-primary underline-offset-4 hover:underline px-0",
       },
       size: { sm: "h-8 px-3 text-xs", default: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
     },

@@ -19,11 +19,11 @@ export function PlanGrid({ current, onChoose, choosing }: { current?: string | n
         const featured = p.code === "growth";
         const isCurrent = current === p.code;
         return (
-          <div key={p.id} className={cn("relative flex flex-col rounded-2xl border bg-white p-7", featured ? "border-navy shadow-lift" : "border-slate-200 shadow-card")}>
+          <div key={p.id} className={cn("relative flex flex-col rounded-2xl border bg-card p-7", featured ? "border-navy shadow-lift" : "border-slate-200 shadow-card")}>
             {featured && <span className="absolute -top-3 left-7 rounded-full bg-emerald-500 px-3 py-1 text-xs font-semibold text-white">Most popular</span>}
             <h3 className="text-lg font-bold">{p.name}</h3>
             <p className="mt-1 text-sm text-slate-500">{p.description}</p>
-            <p className="mt-6"><span className="num font-display text-4xl font-extrabold text-navy">{formatPeso(p.monthly_price, true)}</span><span className="text-slate-500">/month</span></p>
+            <p className="mt-6"><span className="num font-display text-4xl font-extrabold text-heading">{formatPeso(p.monthly_price, true)}</span><span className="text-slate-500">/month</span></p>
             <ul className="mt-6 flex-1 space-y-3 text-sm">
               {p.features.map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{f}</li>)}
             </ul>
@@ -52,7 +52,7 @@ export default function Pricing() {
         <h3 className="text-lg font-bold">Add-on services</h3>
         <div className="mt-4 grid gap-4 text-sm text-slate-600 sm:grid-cols-2">
           {[["Business onboarding", "We photograph and list your catalog for you."], ["Fulfillment service fees", "Optional delivery partners for stores without riders."], ["Premium reports", "Monthly market and pricing insights for your category."], ["Custom integrations", "Connect your POS or accounting software."]].map(([t, d]) => (
-            <div key={t}><p className="font-semibold text-navy">{t}</p><p>{d}</p></div>
+            <div key={t}><p className="font-semibold text-heading">{t}</p><p>{d}</p></div>
           ))}
         </div>
       </div>

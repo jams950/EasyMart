@@ -11,7 +11,7 @@ import { MarketplaceView, ProductDetailView, StoreDetailView, StoreDirectoryView
 import { SectionHead } from "./Landing";
 
 export const PublicProducts = () => <div className="container-page py-10"><MarketplaceView base="/products" /></div>;
-export const PublicProductDetail = () => <div className="container-page py-10"><ProductDetailView base="/products" storeBase="/stores" /></div>;
+export const PublicProductDetail = () => <div className="container-page py-10"><ProductDetailView base="/products" storeBase="/stores" listBase="/products" homeHref="/" /></div>;
 export const PublicStores = () => <div className="container-page py-10"><StoreDirectoryView base="/stores" /></div>;
 export const PublicStoreDetail = () => <div className="container-page py-10"><StoreDetailView productBase="/products" back="/stores" /></div>;
 
@@ -33,7 +33,7 @@ export function About() {
         <div className="container-page grid gap-10 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold text-white">Built as a distributed system</h2>
-            <p className="mt-4 leading-relaxed text-slate-300">StockSync runs as five independently deployable services: Identity & Business, Product Catalog, Inventory & Reservation, Order Management, and Analytics & Notifications. They communicate over REST for requests that need an immediate answer and through RabbitMQ events for everything else. Product search fans out across stores in parallel worker processes.</p>
+            <p className="mt-4 leading-relaxed text-white/70">StockSync runs as five independently deployable services: Identity & Business, Product Catalog, Inventory & Reservation, Order Management, and Analytics & Notifications. They communicate over REST for requests that need an immediate answer and through RabbitMQ events for everything else. Product search fans out across stores in parallel worker processes.</p>
           </div>
           <div className="grid grid-cols-2 gap-3 text-sm">
             {["Identity & Business", "Product Catalog", "Inventory & Reservation", "Order Management", "Analytics & Notifications", "RabbitMQ + Celery workers"].map((s) => (
@@ -63,9 +63,9 @@ export function HowItWorks() {
           <h2 className="text-xl font-bold">{title as string}</h2>
           <div className="mt-6 space-y-4">
             {(steps as [typeof Search, string, string][]).map(([I, t, d], i) => (
-              <div key={t} className="flex gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+              <div key={t} className="flex gap-5 rounded-2xl border border-slate-200 bg-card p-5 shadow-card">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy text-white"><I className="h-5 w-5" /></span>
-                <div><p className="font-semibold text-navy"><span className="num mr-2 text-emerald-600">{i + 1}.</span>{t}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{d}</p></div>
+                <div><p className="font-semibold text-heading"><span className="num mr-2 text-emerald-600">{i + 1}.</span>{t}</p><p className="mt-1 text-sm leading-relaxed text-slate-600">{d}</p></div>
               </div>
             ))}
           </div>

@@ -9,7 +9,8 @@ from shared.config import settings
 from shared.db import get_db
 from shared.events import audit
 from shared.schemas import client_ip
-from shared.security import Principal, create_access_token, get_principal, hash_password, verify_password
+from shared.security import (Principal, create_access_token, extract_token, get_principal, hash_password, revoke_token,
+                             verify_password)
 
 from .logic import SERVICE, build_principal, emit_store_upserted, start_subscription
 from .models import Business, ContactMessage, Customer, Store, SubscriptionPlan, User
@@ -21,6 +22,7 @@ router = APIRouter(tags=["auth"])
 
 def _auth_response(db: Session, user: User, response: Response) -> AuthOut:
     principal, extra = build_principal(db, user)
+    response.headers["Cache-Control"] = "no-store"
     token = create_access_token(principal)
     response.set_cookie(settings.cookie_name, token, httponly=True, samesite="strict", secure=settings.cookie_secure,
                         max_age=settings.jwt_expire_minutes * 60, path="/")
@@ -88,6 +90,9 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         raise HTTPException(401, "Incorrect email or password")
     if user.status != "active":
         raise HTTPException(403, f"This account is {user.status}. Contact StockSync support.")
+    # Logging in over an existing session (switching accounts) ends that session first, so the
+    # previous account's token can never be picked up again.
+    revoke_token(extract_token(request))
     user.last_login_at = datetime.now(timezone.utc)
     audit(db, SERVICE, "auth.login", entity_type="user", entity_id=user.id, ip=client_ip(request),
           details={"role": user.role})
@@ -105,12 +110,17 @@ def refresh(response: Response, principal: Principal = Depends(get_principal), d
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(response: Response):
-    response.delete_cookie(settings.cookie_name, path="/")
+def logout(request: Request, response: Response):
+    """End the session on the server (deny-list the token) and delete the browser cookie."""
+    revoke_token(extract_token(request))
+    response.delete_cookie(settings.cookie_name, path="/", httponly=True, samesite="strict", secure=settings.cookie_secure)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Clear-Site-Data"] = '"cache"'
 
 
 @router.get("/me", response_model=MeOut)
-def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+def me(response: Response, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
     user = db.get(User, principal.user_id)
     if not user:
         raise HTTPException(404, "User not found")

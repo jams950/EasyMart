@@ -124,8 +124,17 @@ def add_to_cart(body: CartItemIn, principal: Principal = Depends(customer_only),
         raise HTTPException(404, "This product is not available")
     c = get_cart(db, principal.user_id)
     item = next((i for i in c.items if i.store_product_id == body.store_product_id), None)
+    # Never let the cart hold more than the store has available right now (checkout re-checks and reserves).
+    available = int(li.get("available_quantity") or 0)
+    wanted = (item.quantity if item else 0) + body.quantity
+    if available <= 0:
+        raise HTTPException(409, f"{li['name']} is out of stock at {li['store_name']}.")
+    if wanted > available:
+        have = item.quantity if item else 0
+        raise HTTPException(409, f"Only {available} left at {li['store_name']}"
+                                 + (f" and you already have {have} in your cart." if have else "."))
     if item:
-        item.quantity = min(999, item.quantity + body.quantity)
+        item.quantity = min(999, wanted)
     else:
         c.items.append(CartItem(store_product_id=body.store_product_id, store_id=li["store_id"], quantity=body.quantity))
     db.commit()
@@ -275,7 +284,20 @@ def my_orders(status: str | None = None, principal: Principal = Depends(customer
     stmt = select(Order).where(Order.customer_user_id == principal.user_id)
     if status:
         stmt = stmt.where(Order.status == status)
-    return [order_out(o) for o in db.scalars(stmt.order_by(Order.id.desc()).limit(200)).all()]
+    rows = db.scalars(stmt.order_by(Order.id.desc()).limit(200)).all()
+    # Order cards show what was bought: item names, quantities and current product photos (one batched lookup).
+    try:
+        info = lookup_listings(sorted({i.store_product_id for o in rows for i in o.items}))
+    except HTTPException:
+        info = {}  # catalog unavailable: cards simply show no thumbnails
+    out = []
+    for o in rows:
+        d = order_out(o)
+        d["items"] = [{"id": i.id, "store_product_id": i.store_product_id, "product_name": i.product_name, "quantity": i.quantity,
+                       "unit_price": float(i.unit_price), "line_total": float(i.line_total),
+                       "image_url": (info.get(str(i.store_product_id)) or {}).get("image_url")} for i in o.items]
+        out.append(d)
+    return out
 
 
 def load_order(db: Session, principal: Principal, order_id: int) -> Order:

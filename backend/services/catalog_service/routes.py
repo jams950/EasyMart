@@ -161,6 +161,15 @@ def listing_detail(listing_id: int, db: Session = Depends(get_db),
                                  "reserves them at checkout."}
 
 
+@router.get("/stores/product-counts")
+def store_product_counts(db: Session = Depends(get_db)):
+    """Active listings per store, and how many of them are in stock: for store search results."""
+    rows = db.execute(select(StoreProduct.store_id, func.count(),
+                             func.count().filter(StoreProduct.available_quantity > 0))
+                      .where(StoreProduct.status == "active").group_by(StoreProduct.store_id)).all()
+    return {str(sid): {"products": total, "in_stock": in_stock} for sid, total, in_stock in rows}
+
+
 @router.get("/stores/{store_id}/listings", response_model=list[ListingOut])
 def store_listings(store_id: int, category_id: int | None = None, db: Session = Depends(get_db)):
     store = db.get(StoreDirectory, store_id)

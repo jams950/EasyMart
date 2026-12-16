@@ -1,0 +1,5 @@
+Payment logos, from Wikimedia Commons. Trademarks of their owners; shown only to identify the payment option.
+gcash.svg       File:GCash logo.svg                   Public domain
+maya.svg        File:Maya logo.svg                    CC BY 4.0, Maya Bank, Inc. / PayMaya Philippines, Inc. (https://www.maya.ph)
+visa.svg        File:Visa Inc. logo (2021-present).svg Public domain
+mastercard.svg  File:Mastercard 2019 logo.svg         Public domain

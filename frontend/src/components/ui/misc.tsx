@@ -21,12 +21,12 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 
 export function StatCard({ label, value, icon: Icon, change, hint, loading }: { label: string; value: ReactNode; icon?: LucideIcon; change?: number | null; hint?: string; loading?: boolean }) {
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-card">
+    <div className="rounded-xl border border-slate-200/80 bg-card p-5 shadow-card">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{label}</p>
-        {Icon && <span className="rounded-lg bg-sky-soft p-2 text-navy"><Icon className="h-4 w-4" /></span>}
+        {Icon && <span className="rounded-lg bg-sky-soft p-2 text-heading"><Icon className="h-4 w-4" /></span>}
       </div>
-      {loading ? <Skeleton className="mt-3 h-8 w-28" /> : <p className="num mt-2 font-display text-2xl font-bold text-navy">{value}</p>}
+      {loading ? <Skeleton className="mt-3 h-8 w-28" /> : <p className="num mt-2 font-display text-2xl font-bold text-heading">{value}</p>}
       <div className="mt-1 flex items-center gap-2 text-xs">
         {change != null && Number.isFinite(change) && (
           <span className={cn("inline-flex items-center font-semibold", change >= 0 ? "text-emerald-600" : "text-red-600")}>
@@ -42,8 +42,8 @@ export function StatCard({ label, value, icon: Icon, change, hint, loading }: { 
 export function EmptyState({ icon: Icon = Inbox, title, description, action }: { icon?: LucideIcon; title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <span className="mb-4 rounded-2xl bg-sky-soft p-3 text-navy"><Icon className="h-6 w-6" /></span>
-      <p className="font-display font-semibold text-navy">{title}</p>
+      <span className="mb-4 rounded-2xl bg-sky-soft p-3 text-heading"><Icon className="h-6 w-6" /></span>
+      <p className="font-display font-semibold text-heading">{title}</p>
       {description && <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -96,7 +96,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
     <div className="flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
       {items.map((it) => (
         <button key={it.value} onClick={() => onChange(it.value)}
-          className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition", value === it.value ? "bg-white text-navy shadow-sm" : "text-slate-500 hover:text-navy")}>
+          className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition", value === it.value ? "bg-card text-heading shadow-sm" : "text-slate-500 hover:text-heading")}>
           {it.label}{it.count != null && <span className="num rounded-full bg-slate-200/80 px-1.5 text-[11px] text-slate-600">{it.count}</span>}
         </button>
       ))}

@@ -30,9 +30,17 @@ def list_public_stores(q: str | None = None, city: str | None = None, category: 
                        db: Session = Depends(get_db)):
     stmt = (select(Store).join(Business).where(Business.status == "approved", Store.status == "active",
                                                Business.is_benchmark.is_(False)))
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Store.name.ilike(like), Business.name.ilike(like), Business.description.ilike(like)))
+    if q and q.strip():
+        term = q.strip()
+        # A municipality name ("Naval", "Biliran") means "every store in that town". Matching the address
+        # instead would also catch the province ("..., Naval, Biliran") and return the wrong towns.
+        town = db.scalar(select(Store.city).where(func.lower(Store.city) == term.lower()).limit(1))
+        if town:
+            stmt = stmt.where(Store.city == town)
+        else:
+            like = f"%{term}%"
+            stmt = stmt.where(or_(Store.name.ilike(like), Business.name.ilike(like), Business.description.ilike(like),
+                                  Business.category.ilike(like), Store.city.ilike(like), Store.address.ilike(like)))
     if city:
         stmt = stmt.where(Store.city == city)
     if category:

@@ -30,7 +30,7 @@ export function NotificationsPage() {
               <div key={n.id} className={cn("flex gap-4 px-5 py-4", !n.is_read && "bg-emerald-50/40")}>
                 <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.is_read ? "bg-transparent" : "bg-emerald-500")} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-navy">{n.title}</p>
+                  <p className="font-medium text-heading">{n.title}</p>
                   <p className="text-sm text-slate-600">{n.body}</p>
                   <p className="mt-1 text-xs text-slate-400" title={formatDate(n.created_at, true)}>{timeAgo(n.created_at)}</p>
                 </div>
@@ -108,14 +108,15 @@ function Switch({ id, checked, onChange, label }: { id: string; checked: boolean
   return (
     <button id={id} type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition", checked ? "bg-emerald-500" : "bg-slate-300")}>
-      <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow transition", checked ? "translate-x-5" : "translate-x-0.5")} />
+      <span className={cn("inline-block h-5 w-5 rounded-full bg-card shadow transition", checked ? "translate-x-5" : "translate-x-0.5")} />
     </button>
   );
 }
 
 export function AccessibilitySettings() {
   const p = useA11y();
-  const rows: { key: "highContrast" | "reduceMotion" | "biggerTargets"; title: string; desc: string }[] = [
+  const rows: { key: "darkMode" | "highContrast" | "reduceMotion" | "biggerTargets"; title: string; desc: string }[] = [
+    { key: "darkMode", title: "Dark mode", desc: "Black background with green highlights. Easier on the eyes at night." },
     { key: "highContrast", title: "High contrast", desc: "Darker text and borders, underlined links and a stronger focus outline." },
     { key: "reduceMotion", title: "Reduce motion", desc: "Turns off animations and transitions." },
     { key: "biggerTargets", title: "Bigger buttons", desc: "Larger buttons, fields and checkboxes that are easier to tap." },
@@ -126,12 +127,12 @@ export function AccessibilitySettings() {
         <Button variant="ghost" size="sm" onClick={resetA11y}>Reset</Button></CardHeader>
       <CardContent className="space-y-6">
         <div>
-          <p className="text-sm font-medium text-navy">Text size</p>
+          <p className="text-sm font-medium text-heading">Text size</p>
           <div className="mt-2 grid max-w-md grid-cols-3 gap-2" role="radiogroup" aria-label="Text size">
             {([["normal", "Normal", "text-sm"], ["large", "Large", "text-base"], ["xlarge", "Extra large", "text-lg"]] as const).map(([v, l, size]) => (
               <button key={v} type="button" role="radio" aria-checked={p.textSize === v} onClick={() => setA11y({ textSize: v })}
                 className={cn("rounded-xl border px-3 py-3 text-center transition", p.textSize === v ? "border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500" : "border-slate-200 hover:border-slate-300")}>
-                <span className={cn("block font-display font-bold text-navy", size)}>Aa</span>
+                <span className={cn("block font-display font-bold text-heading", size)}>Aa</span>
                 <span className="block text-xs text-slate-600">{l}</span>
               </button>
             ))}
@@ -140,7 +141,7 @@ export function AccessibilitySettings() {
         <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {rows.map((r) => (
             <div key={r.key} className="flex items-center gap-4 p-4">
-              <div className="flex-1"><label htmlFor={`a11y-${r.key}`} className="font-medium text-navy">{r.title}</label><p className="text-sm text-slate-500">{r.desc}</p></div>
+              <div className="flex-1"><label htmlFor={`a11y-${r.key}`} className="font-medium text-heading">{r.title}</label><p className="text-sm text-slate-500">{r.desc}</p></div>
               <Switch id={`a11y-${r.key}`} label={r.title} checked={p[r.key]} onChange={(v) => setA11y({ [r.key]: v })} />
             </div>
           ))}

@@ -5,6 +5,7 @@ import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
 import { homeFor, useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/utils/format";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
   { to: "/", label: "Home", end: true }, { to: "/stores", label: "Explore Stores" }, { to: "/products", label: "Products" },
@@ -24,27 +25,29 @@ export function PublicLayout() {
   }, []);
   useEffect(() => { setOpen(false); window.scrollTo({ top: 0 }); }, [pathname]);
   return (
-    <div className="flex min-h-screen flex-col bg-white">
-      <header className={cn("sticky top-0 z-40 border-b bg-white/85 backdrop-blur transition-shadow", scrolled ? "border-slate-200 shadow-card" : "border-slate-200/70")}>
+    <div className="flex min-h-screen flex-col bg-card">
+      <header className={cn("sticky top-0 z-40 border-b bg-card/85 backdrop-blur transition-shadow", scrolled ? "border-slate-200 shadow-card" : "border-slate-200/70")}>
         <div className="container-page flex h-16 items-center justify-between gap-4">
           <Link to="/" aria-label="StockSync home"><Logo /></Link>
           <nav className="hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn(
                 "relative rounded-lg px-3 py-2 text-sm font-medium transition after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:rounded-full after:transition",
-                isActive ? "text-navy after:bg-emerald-500" : "text-slate-500 after:bg-transparent hover:bg-slate-50 hover:text-navy")}>{n.label}</NavLink>
+                isActive ? "text-heading after:bg-emerald-500" : "text-slate-500 after:bg-transparent hover:bg-slate-50 hover:text-heading")}>{n.label}</NavLink>
             ))}
           </nav>
           <div className="hidden items-center gap-2 lg:flex">
+            <ThemeToggle />
             {me ? <Button asChild><Link to={homeFor(me.user.role)}>Go to dashboard</Link></Button> : (<>
               <Button variant="ghost" asChild><Link to="/login">Login</Link></Button>
               <Button variant="accent" asChild><Link to="/register">Get Started</Link></Button>
             </>)}
           </div>
+          <ThemeToggle className="ml-auto lg:hidden" />
           <button className="rounded-lg p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Toggle menu">{open ? <X /> : <Menu />}</button>
         </div>
         {open && (
-          <div className="border-t border-slate-100 bg-white lg:hidden">
+          <div className="border-t border-slate-100 bg-card lg:hidden">
             <div className="container-page flex flex-col gap-1 py-3">
               {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} className={({ isActive }) => cn("rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-50", isActive ? "bg-emerald-50 text-emerald-800" : "text-slate-700")}>{n.label}</NavLink>)}
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -69,7 +72,7 @@ function Footer() {
     { h: "Company", l: [["About StockSync", "/about"], ["Contact", "/contact"], ["Accessibility", "/accessibility"], ["Photo credits", "/photo-credits"]] },
   ];
   return (
-    <footer className="bg-navy text-slate-300">
+    <footer className="bg-navy text-white/70">
       <div className="container-page grid gap-10 py-14 md:grid-cols-5">
         <div className="md:col-span-2">
           <Logo light />

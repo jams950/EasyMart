@@ -1,34 +1,55 @@
 import { useEffect, useState } from "react";
-import { Apple, Box, Brush, Coffee, Cookie, Egg, Footprints, Hammer, Package, Paperclip, Pencil, Plug, Shirt, Snowflake, Sparkles, SprayCan, Utensils, Wheat, Wrench, ChefHat, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/format";
 
-const ICONS: Record<string, [LucideIcon, string]> = {
-  "Rice & Grains": [Wheat, "from-amber-50 to-amber-100 text-amber-700"],
-  "Canned Goods": [Package, "from-red-50 to-orange-100 text-red-700"],
-  Beverages: [Coffee, "from-sky-50 to-blue-100 text-blue-700"],
-  Snacks: [Cookie, "from-orange-50 to-amber-100 text-orange-700"],
-  "Dairy & Eggs": [Egg, "from-yellow-50 to-amber-50 text-amber-700"],
-  "Condiments & Cooking": [ChefHat, "from-lime-50 to-green-100 text-green-800"],
-  "Fresh Produce": [Apple, "from-emerald-50 to-green-100 text-emerald-700"],
-  "Frozen Foods": [Snowflake, "from-cyan-50 to-sky-100 text-cyan-700"],
-  "Personal Care": [Sparkles, "from-pink-50 to-rose-100 text-rose-700"],
-  "Household Cleaning": [SprayCan, "from-teal-50 to-cyan-100 text-teal-700"],
-  "Hand Tools": [Hammer, "from-slate-100 to-slate-200 text-slate-700"],
-  Electrical: [Plug, "from-yellow-50 to-yellow-100 text-yellow-700"],
-  Plumbing: [Wrench, "from-blue-50 to-indigo-100 text-indigo-700"],
-  "Paint & Supplies": [Brush, "from-violet-50 to-purple-100 text-violet-700"],
-  "School Supplies": [Pencil, "from-indigo-50 to-blue-100 text-indigo-700"],
-  "Office Supplies": [Paperclip, "from-slate-50 to-blue-50 text-slate-700"],
-  "Men's Clothing": [Shirt, "from-blue-50 to-slate-100 text-navy"],
-  "Women's Clothing": [Shirt, "from-rose-50 to-pink-100 text-rose-700"],
-  Footwear: [Footprints, "from-stone-50 to-stone-100 text-stone-700"],
-  Kitchenware: [Utensils, "from-zinc-50 to-zinc-100 text-zinc-700"],
+/*
+ * Category illustrations: one consistent set of 3D renders (Microsoft Fluent 3D, MIT licence) stored
+ * as small WebP files in /public/illustrations/3d. Each category also has its own soft accent colour.
+ */
+export type CategoryIcon = (p: { className?: string }) => JSX.Element;
+
+const ART: Record<string, [string, string]> = {
+  "Rice & Grains": ["rice-grains", "from-amber-50 to-orange-100"],
+  "Canned Goods": ["canned-goods", "from-rose-50 to-red-100"],
+  Beverages: ["beverages", "from-sky-50 to-blue-100"],
+  Snacks: ["snacks", "from-orange-50 to-amber-100"],
+  "Dairy & Eggs": ["dairy-eggs", "from-yellow-50 to-amber-100"],
+  "Condiments & Cooking": ["condiments-cooking", "from-lime-50 to-green-100"],
+  "Fresh Produce": ["fresh-produce", "from-emerald-50 to-green-100"],
+  "Frozen Foods": ["frozen-foods", "from-cyan-50 to-sky-100"],
+  "Personal Care": ["personal-care", "from-pink-50 to-rose-100"],
+  "Household Cleaning": ["household-cleaning", "from-teal-50 to-cyan-100"],
+  "Hand Tools": ["hand-tools", "from-slate-100 to-slate-200"],
+  Electrical: ["electrical", "from-yellow-50 to-yellow-100"],
+  Plumbing: ["plumbing", "from-red-50 to-rose-100"],
+  "Paint & Supplies": ["paint-supplies", "from-violet-50 to-purple-100"],
+  "School Supplies": ["school-supplies", "from-pink-50 to-fuchsia-100"],
+  "Office Supplies": ["office-supplies", "from-slate-50 to-blue-100"],
+  "Men's Clothing": ["mens-clothing", "from-green-50 to-emerald-100"],
+  "Women's Clothing": ["womens-clothing", "from-blue-50 to-indigo-100"],
+  Footwear: ["footwear", "from-violet-50 to-indigo-100"],
+  Kitchenware: ["kitchenware", "from-slate-50 to-violet-100"],
 };
+const DEFAULT_ART: [string, string] = ["default", "from-amber-50 to-orange-100"];
 
-export function categoryIcon(category?: string) { return ICONS[category ?? ""]?.[0] ?? Box; }
+export const illustration = (slug: string) => `/illustrations/3d/${slug}.webp`;
+export const categoryArt = (category?: string) => illustration((ART[category ?? ""] ?? DEFAULT_ART)[0]);
 
-/** Icon + tinted tone classes for a category (used by category tiles). */
-export function categoryStyle(category?: string): [LucideIcon, string] { return ICONS[category ?? ""] ?? [Box, "from-slate-50 to-slate-100 text-slate-600"]; }
+const cache = new Map<string, CategoryIcon>();
+/** The category's 3D illustration as a component; size it with className (e.g. "h-5 w-5"). */
+export function categoryIcon(category?: string): CategoryIcon {
+  const src = categoryArt(category);
+  let C = cache.get(src);
+  if (!C) {
+    C = ({ className }) => <img src={src} alt="" aria-hidden loading="lazy" decoding="async" draggable={false} className={cn("h-5 w-5 shrink-0 object-contain", className)} />;
+    cache.set(src, C);
+  }
+  return C;
+}
+
+/** Illustration component + accent background classes for a category (used by category tiles). */
+export function categoryStyle(category?: string): [CategoryIcon, string] {
+  return [categoryIcon(category), (ART[category ?? ""] ?? DEFAULT_ART)[1]];
+}
 
 /**
  * A product's real photo, shown whole (object-fit: contain) on white. Callers give the box its

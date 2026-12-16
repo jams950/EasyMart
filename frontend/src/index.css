@@ -6,19 +6,23 @@
 @tailwind utilities;
 
 @layer base {
-  html { -webkit-font-smoothing: antialiased; }
+  html { -webkit-font-smoothing: antialiased; color-scheme: light; }
   body { @apply bg-surface text-ink font-sans; font-feature-settings: "cv11", "ss01"; }
-  h1, h2, h3, h4 { @apply font-display tracking-tight text-navy; }
-  :focus-visible { @apply outline-none ring-2 ring-emerald-500/60 ring-offset-2 ring-offset-white; }
-  ::selection { @apply bg-emerald-200 text-navy; }
+  h1, h2, h3, h4 { @apply font-display tracking-tight text-heading; }
+  :focus-visible { @apply outline-none ring-2 ring-emerald-500/60 ring-offset-2 ring-offset-surface; }
+  ::selection { @apply bg-emerald-500/30 text-heading; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { @apply rounded-full bg-slate-300; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-slate-400; }
 }
 
 @layer components {
   .container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
   .num { font-variant-numeric: tabular-nums; }
   .grid-bg {
-    background-image: linear-gradient(to right, rgba(20,33,61,0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(20,33,61,0.05) 1px, transparent 1px);
+    background-image: linear-gradient(to right, rgb(var(--c-heading) / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--c-heading) / 0.05) 1px, transparent 1px);
     background-size: 32px 32px;
   }
 }
@@ -38,6 +42,17 @@
 .a11y-contrast .bg-surface { background-color: #ffffff !important; }
 .a11y-contrast a:not([class*="bg-"]) { text-decoration-line: underline; text-underline-offset: 3px; }
 .a11y-contrast :focus-visible { outline: 3px solid #0b1220 !important; outline-offset: 2px; }
+.dark.a11y-contrast body { color: #ffffff; }
+.dark.a11y-contrast .text-slate-400, .dark.a11y-contrast .text-slate-500 { color: #e5e5e5 !important; }
+.dark.a11y-contrast .text-slate-600 { color: #f5f5f5 !important; }
+.dark.a11y-contrast .border-slate-100, .dark.a11y-contrast .border-slate-200, .dark.a11y-contrast .border-slate-200\/80 { border-color: #a3a3a3 !important; }
+.dark.a11y-contrast .bg-surface { background-color: #000000 !important; }
+.dark.a11y-contrast :focus-visible { outline-color: #34d399 !important; }
+/* Dark theme: deeper shadows (the light ones vanish on black). */
+.dark .shadow-card { box-shadow: 0 1px 2px rgb(0 0 0 / .5), 0 1px 3px rgb(0 0 0 / .4); }
+.dark .shadow-lift, .dark .hover\:shadow-lift:hover { box-shadow: 0 4px 6px -2px rgb(0 0 0 / .45), 0 16px 32px -8px rgb(0 0 0 / .5); }
+/* Smooth colour change while switching theme (only during the switch, so hovers stay instant). */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: background-color .3s ease, border-color .3s ease, color .3s ease, fill .3s ease, box-shadow .3s ease !important; }
 .a11y-big-targets button, .a11y-big-targets [role="button"], .a11y-big-targets select,
 .a11y-big-targets input:not([type="checkbox"]):not([type="radio"]) { min-height: 48px; }
 .a11y-big-targets nav a { min-height: 44px; }

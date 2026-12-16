@@ -38,7 +38,7 @@ export function AdminOverview() {
         <Card className="lg:col-span-2"><CardHeader><div><CardTitle>Marketplace GMV · last 30 days</CardTitle><CardDescription className="num">{formatPeso(data?.summary.revenue ?? 0)} from {data?.summary.completed_orders ?? 0} completed orders</CardDescription></div></CardHeader>
           <CardContent className="h-72">{isLoading ? <Skeleton className="h-full" /> : data && <RevenueChart data={data.series} />}</CardContent></Card>
         <Card><CardHeader><CardTitle>Pending applications</CardTitle><Button variant="link" size="sm" asChild><Link to="/admin/applications">Review</Link></Button></CardHeader>
-          {pending.data?.length ? <div className="divide-y divide-slate-100">{pending.data.slice(0, 6).map((b) => <div key={b.id} className="px-5 py-3"><p className="font-medium text-navy">{b.name}</p><p className="text-xs text-slate-500">{b.category} · {timeAgo(b.created_at)}</p></div>)}</div> : <EmptyState icon={CheckCircle2} title="No pending applications" />}
+          {pending.data?.length ? <div className="divide-y divide-slate-100">{pending.data.slice(0, 6).map((b) => <div key={b.id} className="px-5 py-3"><p className="font-medium text-heading">{b.name}</p><p className="text-xs text-slate-500">{b.category} · {timeAgo(b.created_at)}</p></div>)}</div> : <EmptyState icon={CheckCircle2} title="No pending applications" />}
         </Card>
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -47,7 +47,7 @@ export function AdminOverview() {
         <StatCard label="Employees on platform" value={formatNumber(id?.total_employees)} icon={Users} loading={isLoading} />
       </div>
       {data && <Card className="mt-6"><CardHeader><CardTitle>Top stores by GMV (30 days)</CardTitle></CardHeader>
-        <Table head={["Store", "Revenue"]}>{data.top_stores.map((s) => <tr key={s.store}><Td className="font-medium text-navy">{s.store}</Td><Td className="num font-semibold">{formatPeso(s.revenue)}</Td></tr>)}</Table></Card>}
+        <Table head={["Store", "Revenue"]}>{data.top_stores.map((s) => <tr key={s.store}><Td className="font-medium text-heading">{s.store}</Td><Td className="num font-semibold">{formatPeso(s.revenue)}</Td></tr>)}</Table></Card>}
     </div>
   );
 }
@@ -89,13 +89,13 @@ export function AdminApplications() {
           <Card key={b.id} className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex gap-4"><span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-navy font-display text-lg font-bold text-white">{b.logo_url ? <img src={b.logo_url} alt="" className="h-full w-full object-cover" /> : b.name[0]}</span>
-                <div><p className="font-display text-lg font-semibold text-navy">{b.name}</p><p className="text-sm text-slate-500">{b.category} · applied {formatDate(b.created_at, true)} · plan <span className="uppercase">{b.plan}</span></p></div></div>
+                <div><p className="font-display text-lg font-semibold text-heading">{b.name}</p><p className="text-sm text-slate-500">{b.category} · applied {formatDate(b.created_at, true)} · plan <span className="uppercase">{b.plan}</span></p></div></div>
               <StatusAction biz={b} />
             </div>
             <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
-              <div><p className="text-xs uppercase tracking-wide text-slate-400">Owner</p><p className="text-navy">{b.owner_name}</p><p className="text-slate-500">{b.owner_email}</p></div>
-              <div><p className="text-xs uppercase tracking-wide text-slate-400">Contact</p><p className="text-navy">{b.contact_number}</p><p className="text-slate-500">{b.email}</p></div>
-              <div><p className="text-xs uppercase tracking-wide text-slate-400">Supporting info</p><p className="text-navy">{b.supporting_info || "—"}</p></div>
+              <div><p className="text-xs uppercase tracking-wide text-slate-400">Owner</p><p className="text-heading">{b.owner_name}</p><p className="text-slate-500">{b.owner_email}</p></div>
+              <div><p className="text-xs uppercase tracking-wide text-slate-400">Contact</p><p className="text-heading">{b.contact_number}</p><p className="text-slate-500">{b.email}</p></div>
+              <div><p className="text-xs uppercase tracking-wide text-slate-400">Supporting info</p><p className="text-heading">{b.supporting_info || "—"}</p></div>
               {b.description && <p className="text-slate-600 sm:col-span-3">{b.description}</p>}
             </div>
           </Card>
@@ -119,7 +119,7 @@ export function AdminBusinesses() {
       <Card>{isLoading ? <TableSkeleton /> : data?.length ? (
         <Table head={["Business", "Owner", "Plan", "Stores", "Registered", "Status", "Actions"]}>
           {data.map((b) => (
-            <tr key={b.id}><Td><p className="font-medium text-navy">{b.name}</p><p className="text-xs text-slate-500">{b.category}</p></Td>
+            <tr key={b.id}><Td><p className="font-medium text-heading">{b.name}</p><p className="text-xs text-slate-500">{b.category}</p></Td>
               <Td><p>{b.owner_name}</p><p className="text-xs text-slate-500">{b.owner_email}</p></Td><Td className="uppercase">{b.plan}</Td><Td className="num">{b.store_count}</Td>
               <Td className="whitespace-nowrap text-xs text-slate-500">{formatDate(b.created_at)}</Td><Td><StatusBadge status={b.status} />{b.status_reason && <p className="mt-1 max-w-[200px] truncate text-xs text-slate-500" title={b.status_reason}>{b.status_reason}</p>}</Td>
               <Td><StatusAction biz={b} /></Td></tr>
@@ -137,7 +137,7 @@ export function AdminStores() {
       <PageHeader title="Store Management" description="Every store location on the platform." actions={<div className="relative w-64"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Search name or city" value={q} onChange={(e) => setQ(e.target.value)} /></div>} />
       <Card>{isLoading ? <TableSkeleton /> : (
         <Table head={["Store", "Business", "City", "Address", "Fulfillment", "Status"]}>
-          {data?.map((s) => <tr key={s.id}><Td className="font-medium text-navy">{s.name}</Td><Td>{s.business_name}<p className="text-xs text-slate-500">{s.business_category}</p></Td><Td>{s.city}</Td><Td className="max-w-[260px] truncate text-slate-600">{s.address}</Td>
+          {data?.map((s) => <tr key={s.id}><Td className="font-medium text-heading">{s.name}</Td><Td>{s.business_name}<p className="text-xs text-slate-500">{s.business_category}</p></Td><Td>{s.city}</Td><Td className="max-w-[260px] truncate text-slate-600">{s.address}</Td>
             <Td><div className="flex gap-1">{s.offers_pickup && <Badge>Pickup</Badge>}{s.offers_delivery && <Badge tone="blue">Delivery</Badge>}</div></Td><Td><StatusBadge status={s.status} /></Td></tr>)}
         </Table>)}</Card>
     </div>
@@ -160,7 +160,7 @@ function UsersTable({ role, title, description }: { role?: string; title: string
       </div>
       <Card>{isLoading ? <TableSkeleton /> : data?.items.length ? (<>
         <Table head={["Name", "Email", "Role", "Joined", "Last login", "Status", ""]}>
-          {data.items.map((u) => <tr key={u.id}><Td className="font-medium text-navy">{u.full_name}</Td><Td className="text-slate-600">{u.email}</Td><Td><Badge>{titleCase(u.role)}</Badge></Td>
+          {data.items.map((u) => <tr key={u.id}><Td className="font-medium text-heading">{u.full_name}</Td><Td className="text-slate-600">{u.email}</Td><Td><Badge>{titleCase(u.role)}</Badge></Td>
             <Td className="text-xs text-slate-500">{formatDate(u.created_at)}</Td><Td className="text-xs text-slate-500">{timeAgo(u.last_login_at)}</Td><Td><StatusBadge status={u.status} /></Td>
             <Td>{u.role !== "admin" && (u.status === "active"
               ? <Button size="sm" variant="outline" onClick={() => m.mutate({ id: u.id, status: "suspended" })}>Suspend</Button>
@@ -192,12 +192,12 @@ export function AdminSubscriptions() {
     <div>
       <PageHeader title="Subscription Management" description="Plans offered to businesses and each business's subscription. Billing is simulated." actions={<Button variant="accent" onClick={() => openEdit("new")}><Plus />New plan</Button>} />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">{plans.data?.map((p) => (
-        <Card key={p.id} className="p-5"><div className="flex items-start justify-between"><div><p className="font-display text-lg font-bold text-navy">{p.name}</p><p className="num text-sm text-slate-500">{formatPeso(p.monthly_price)}/mo · {p.max_stores} store(s) · {p.max_employees} staff</p></div><StatusBadge status={p.is_active ? "active" : "inactive"} /></div>
+        <Card key={p.id} className="p-5"><div className="flex items-start justify-between"><div><p className="font-display text-lg font-bold text-heading">{p.name}</p><p className="num text-sm text-slate-500">{formatPeso(p.monthly_price)}/mo · {p.max_stores} store(s) · {p.max_employees} staff</p></div><StatusBadge status={p.is_active ? "active" : "inactive"} /></div>
           <ul className="mt-3 space-y-1 text-sm text-slate-600">{p.features.map((x) => <li key={x}>• {x}</li>)}</ul><Button className="mt-4" size="sm" variant="outline" onClick={() => openEdit(p)}>Edit plan</Button></Card>
       ))}</div>
       <Card className="mt-6"><CardHeader><CardTitle>Business subscriptions</CardTitle></CardHeader>
         {subs.isLoading ? <TableSkeleton /> : <Table head={["Business", "Plan", "Period", "Status", "Change status"]}>
-          {subs.data?.map((s) => <tr key={s.id}><Td className="font-medium text-navy">{s.business_name}</Td><Td>{s.plan.name}</Td><Td className="text-xs text-slate-500">{formatDate(s.current_period_start)} – {formatDate(s.current_period_end)}</Td><Td><StatusBadge status={s.status} /></Td>
+          {subs.data?.map((s) => <tr key={s.id}><Td className="font-medium text-heading">{s.business_name}</Td><Td>{s.plan.name}</Td><Td className="text-xs text-slate-500">{formatDate(s.current_period_start)} – {formatDate(s.current_period_end)}</Td><Td><StatusBadge status={s.status} /></Td>
             <Td><Select className="h-8 w-36 text-xs" value={s.status} onChange={(e) => subStatus.mutate({ id: s.id, status: e.target.value })}>{["trial", "active", "past_due", "cancelled"].map((x) => <option key={x} value={x}>{titleCase(x)}</option>)}</Select></Td></tr>)}
         </Table>}</Card>
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit === "new" ? "New plan" : "Edit plan"} wide footer={<><Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button><Button loading={save.isPending} onClick={() => save.mutate()}>Save plan</Button></>}>
@@ -234,7 +234,7 @@ export function AdminAnalytics() {
       <PageHeader title="Platform Analytics" description="Marketplace activity and parallel-search performance measured on this deployment." />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card><CardHeader><CardTitle>Daily orders · 30 days</CardTitle>{overview.data && <Badge><Cpu className="h-3 w-3" />{overview.data.computation.mode} · {overview.data.computation.rows} rows · {overview.data.computation.elapsed_ms} ms</Badge>}</CardHeader>
-          <CardContent className="h-64">{overview.data && <ResponsiveContainer><BarChart data={overview.data.series}><CartesianGrid stroke="#eef2f7" vertical={false} /><XAxis dataKey="date" tickFormatter={(d) => new Date(d).getDate().toString()} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} width={30} /><Tooltip labelFormatter={(d) => formatDate(String(d))} contentStyle={{ borderRadius: 10, fontSize: 12 }} /><Bar dataKey="orders" fill="#14213D" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer>}</CardContent></Card>
+          <CardContent className="h-64">{overview.data && <ResponsiveContainer><BarChart data={overview.data.series}><CartesianGrid stroke="rgb(148 163 184 / 0.25)" vertical={false} /><XAxis dataKey="date" tickFormatter={(d) => new Date(d).getDate().toString()} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} width={30} /><Tooltip labelFormatter={(d) => formatDate(String(d))} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} /><Bar dataKey="orders" fill="#3B82F6" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer>}</CardContent></Card>
         <Card><CardHeader><CardTitle>Order status (30 days)</CardTitle></CardHeader>
           <Table head={["Status", "Orders"]}>{overview.data?.status_breakdown.map((s) => <tr key={s.status}><Td><StatusBadge status={s.status} /></Td><Td className="num font-semibold">{s.count}</Td></tr>)}</Table></Card>
       </div>
@@ -274,8 +274,8 @@ function BenchmarkView({ r }: { r: BenchResult }) {
           <Td>{x.results_match_sequential ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-red-600" />}</Td></tr>)}
       </Table>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="h-64"><ResponsiveContainer><BarChart data={r.rows.map((x) => ({ name: x.mode === "sequential" ? "Seq" : `${x.workers}w`, ms: x.median_ms }))}><CartesianGrid stroke="#eef2f7" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} unit=" ms" width={70} /><Tooltip contentStyle={{ borderRadius: 10, fontSize: 12 }} /><Bar dataKey="ms" name="Median time" fill="#14213D" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
-        <div className="h-64"><ResponsiveContainer><LineChart data={r.rows.map((x) => ({ workers: x.workers, speedup: x.speedup, ideal: Math.min(x.workers, r.machine.usable_cpus) }))}><CartesianGrid stroke="#eef2f7" /><XAxis dataKey="workers" tick={{ fontSize: 12 }} /><YAxis tick={{ fontSize: 11 }} width={30} /><Tooltip contentStyle={{ borderRadius: 10, fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 12 }} /><Line dataKey="speedup" name="Measured speedup" stroke="#10B981" strokeWidth={2} /><Line dataKey="ideal" name="Hardware limit" stroke="#94A3B8" strokeDasharray="4 4" /></LineChart></ResponsiveContainer></div>
+        <div className="h-64"><ResponsiveContainer><BarChart data={r.rows.map((x) => ({ name: x.mode === "sequential" ? "Seq" : `${x.workers}w`, ms: x.median_ms }))}><CartesianGrid stroke="rgb(148 163 184 / 0.25)" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} unit=" ms" width={70} /><Tooltip contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} /><Bar dataKey="ms" name="Median time" fill="#3B82F6" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
+        <div className="h-64"><ResponsiveContainer><LineChart data={r.rows.map((x) => ({ workers: x.workers, speedup: x.speedup, ideal: Math.min(x.workers, r.machine.usable_cpus) }))}><CartesianGrid stroke="rgb(148 163 184 / 0.25)" /><XAxis dataKey="workers" tick={{ fontSize: 12 }} /><YAxis tick={{ fontSize: 11 }} width={30} /><Tooltip contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 12 }} /><Line dataKey="speedup" name="Measured speedup" stroke="#10B981" strokeWidth={2} /><Line dataKey="ideal" name="Hardware limit" stroke="#94A3B8" strokeDasharray="4 4" /></LineChart></ResponsiveContainer></div>
       </div>
     </div>
   );
@@ -296,12 +296,12 @@ export function AdminRevenue() {
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2"><CardHeader><CardTitle>Monthly subscription revenue</CardTitle></CardHeader>
-          <CardContent className="h-72">{data && <ResponsiveContainer><BarChart data={data.monthly}><CartesianGrid stroke="#eef2f7" vertical={false} /><XAxis dataKey="month" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(v) => `₱${v}`} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} width={60} /><Tooltip formatter={(v: number) => formatPeso(v)} contentStyle={{ borderRadius: 10, fontSize: 12 }} /><Bar dataKey="revenue" fill="#10B981" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer>}</CardContent></Card>
+          <CardContent className="h-72">{data && <ResponsiveContainer><BarChart data={data.monthly}><CartesianGrid stroke="rgb(148 163 184 / 0.25)" vertical={false} /><XAxis dataKey="month" tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(v) => `₱${v}`} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} width={60} /><Tooltip formatter={(v: number) => formatPeso(v)} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} /><Bar dataKey="revenue" fill="#10B981" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer>}</CardContent></Card>
         <Card><CardHeader><CardTitle>MRR by plan</CardTitle></CardHeader>
-          <Table head={["Plan", "Subs", "MRR"]}>{data?.mrr_by_plan.map((p) => <tr key={p.plan}><Td className="font-medium text-navy">{p.name}</Td><Td className="num">{p.subscribers}</Td><Td className="num font-semibold">{formatPeso(p.mrr)}</Td></tr>)}</Table></Card>
+          <Table head={["Plan", "Subs", "MRR"]}>{data?.mrr_by_plan.map((p) => <tr key={p.plan}><Td className="font-medium text-heading">{p.name}</Td><Td className="num">{p.subscribers}</Td><Td className="num font-semibold">{formatPeso(p.mrr)}</Td></tr>)}</Table></Card>
       </div>
       <Card className="mt-6"><CardHeader><CardTitle>Recent invoices</CardTitle><Badge>Simulated</Badge></CardHeader>
-        <Table head={["Issued", "Business", "Plan", "Amount", "Status"]}>{data?.recent_invoices.map((i) => <tr key={i.id}><Td className="text-xs text-slate-500">{formatDate(i.issued_at)}</Td><Td className="font-medium text-navy">{i.business}</Td><Td className="uppercase">{i.plan}</Td><Td className="num font-semibold">{formatPeso(i.amount)}</Td><Td><StatusBadge status={i.status} /></Td></tr>)}</Table></Card>
+        <Table head={["Issued", "Business", "Plan", "Amount", "Status"]}>{data?.recent_invoices.map((i) => <tr key={i.id}><Td className="text-xs text-slate-500">{formatDate(i.issued_at)}</Td><Td className="font-medium text-heading">{i.business}</Td><Td className="uppercase">{i.plan}</Td><Td className="num font-semibold">{formatPeso(i.amount)}</Td><Td><StatusBadge status={i.status} /></Td></tr>)}</Table></Card>
     </div>
   );
 }
@@ -352,7 +352,7 @@ export function AdminSettings() {
       ))}
       <AccessibilitySettings />
       <Card><CardHeader><CardTitle>Contact messages</CardTitle></CardHeader>
-        {msgs.data?.length ? <div className="divide-y divide-slate-100">{msgs.data.map((m) => <div key={m.id} className="px-5 py-4"><p className="font-medium text-navy">{m.subject}</p><p className="text-xs text-slate-500">{m.name} · {m.email} · {timeAgo(m.created_at)}</p><p className="mt-1 text-sm text-slate-600">{m.message}</p></div>)}</div> : <EmptyState title="No messages yet" />}</Card>
+        {msgs.data?.length ? <div className="divide-y divide-slate-100">{msgs.data.map((m) => <div key={m.id} className="px-5 py-4"><p className="font-medium text-heading">{m.subject}</p><p className="text-xs text-slate-500">{m.name} · {m.email} · {timeAgo(m.created_at)}</p><p className="mt-1 text-sm text-slate-600">{m.message}</p></div>)}</div> : <EmptyState title="No messages yet" />}</Card>
     </div>
   );
 }

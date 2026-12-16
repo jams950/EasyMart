@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/form";
 import { cn } from "@/utils/format";
 import { Logo } from "@/components/ui/logo";
-import { homeFor, useAuth } from "@/contexts/AuthContext";
+import { homeFor, roleForPath, useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage, identity } from "@/services/api";
 import type { Me } from "@/types";
 import { usePlans } from "./Pricing";
@@ -32,8 +32,8 @@ function BrandPanel() {
       <ul className="relative mt-10 space-y-6">
         {BRAND_POINTS.map(([Icon, t, d]) => (
           <li key={t} className="flex gap-4">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-emerald-300"><Icon className="h-5 w-5" /></span>
-            <span><span className="block font-semibold text-white">{t}</span><span className="mt-0.5 block text-sm text-slate-300">{d}</span></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-emerald-400"><Icon className="h-5 w-5" /></span>
+            <span><span className="block font-semibold text-white">{t}</span><span className="mt-0.5 block text-sm text-white/70">{d}</span></span>
           </li>
         ))}
       </ul>
@@ -83,7 +83,8 @@ function PasswordChecklist({ value }: { value: string }) {
 const DEMO: [typeof Search, string, string][] = [[ShoppingBag, "Customer", "juan@example.com"], [Building2, "Business owner", "owner@lolainday.ph"], [User, "Employee", "staff1@lolainday.ph"], [ShieldCheck, "Admin", "admin@stocksync.ph"]];
 
 export function Login() {
-  const { login } = useAuth();
+  const { login, logout, me } = useAuth();
+  const [switching, setSwitching] = useState(false);
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const [email, setEmail] = useState("");
@@ -94,12 +95,28 @@ export function Login() {
     e?.preventDefault();
     setBusy(true); setErr("");
     try {
-      const me = await login(creds?.[0] ?? email, creds?.[1] ?? password);
+      const user = await login(creds?.[0] ?? email, creds?.[1] ?? password);
+      // Only follow `next` if it belongs to this account's role: an admin is never sent to a customer page
+      // (or the other way round) just because the previous account left that link behind.
       const next = sp.get("next");
-      nav(next && next.startsWith("/") ? next : homeFor(me.user.role), { replace: true });
-      toast.success(`Welcome back, ${me.user.full_name.split(" ")[0]}!`);
-    } catch (ex) { setErr(errorMessage(ex)); } finally { setBusy(false); }
+      const nextRole = next && next.startsWith("/") && !next.startsWith("//") ? roleForPath(next) : undefined;
+      nav(next && nextRole !== undefined && (nextRole === null || nextRole === user.user.role) ? next : homeFor(user.user.role), { replace: true });
+      toast.success(`Welcome back, ${user.user.full_name.split(" ")[0]}!`);
+    } catch (ex) { setErr(errorMessage(ex)); setPassword(""); } finally { setBusy(false); }
   };
+  // Already signed in: say who, and offer to continue or to sign out first. Never log in silently.
+  if (me) {
+    return (
+      <AuthShell title="You're already logged in" subtitle={<>Signed in as <b className="text-heading">{me.user.full_name}</b> ({me.user.email})</>}>
+        <div className="space-y-3">
+          <Button className="w-full" size="lg" onClick={() => nav(homeFor(me.user.role), { replace: true })}>Continue as {me.user.full_name.split(" ")[0]}<ArrowRight /></Button>
+          <Button className="w-full" size="lg" variant="outline" loading={switching}
+            onClick={async () => { setSwitching(true); try { await logout(); setEmail(""); setPassword(""); toast.success("Logged out. You can sign in with another account."); } catch (ex) { toast.error(errorMessage(ex, "Couldn't log out. Check your connection and try again.")); } finally { setSwitching(false); } }}>
+            Log out and use another account</Button>
+        </div>
+      </AuthShell>
+    );
+  }
   return (
     <AuthShell title="Log in to StockSync" subtitle={<>New here? <Link to="/register" className="font-medium text-emerald-700 hover:underline">Create an account</Link></>}>
       <form onSubmit={submit} className="space-y-4">
@@ -116,9 +133,9 @@ export function Login() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {DEMO.map(([Icon, role, mail]) => (
             <button key={mail} type="button" disabled={busy} onClick={() => submit(undefined, [mail, "Demo@1234"])}
-              className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 disabled:pointer-events-none disabled:opacity-50">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-soft text-navy transition group-hover:bg-emerald-100 group-hover:text-emerald-800"><Icon className="h-4 w-4" /></span>
-              <span className="min-w-0"><span className="block text-sm font-semibold text-navy">{role}</span><span className="block truncate text-[11px] text-slate-500">{mail}</span></span>
+              className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-card p-2.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 disabled:pointer-events-none disabled:opacity-50">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-soft text-heading transition group-hover:bg-emerald-100 group-hover:text-emerald-400"><Icon className="h-4 w-4" /></span>
+              <span className="min-w-0"><span className="block text-sm font-semibold text-heading">{role}</span><span className="block truncate text-[11px] text-slate-500">{mail}</span></span>
             </button>
           ))}
         </div>
@@ -137,7 +154,7 @@ export function RegisterChoice() {
           return (
             <Link key={to as string} to={to as string} className="group flex flex-col rounded-2xl border border-slate-200 p-6 transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-lift">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-emerald-50 text-emerald-700 transition group-hover:bg-emerald-500 group-hover:text-white"><Icon className="h-6 w-6" /></span>
-              <p className="mt-5 text-lg font-semibold text-navy">{t as string}</p><p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{d as string}</p>
+              <p className="mt-5 text-lg font-semibold text-heading">{t as string}</p><p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{d as string}</p>
               <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">Continue<ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
             </Link>
           );
@@ -208,7 +225,7 @@ export function RegisterBusiness() {
     <AuthShell title="Register your business" subtitle="Applications are usually reviewed within one business day." wide>
       <form onSubmit={submit} className="space-y-6">
         <section className="space-y-4">
-          <p className="text-sm font-semibold text-navy">Business details</p>
+          <p className="text-sm font-semibold text-heading">Business details</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Business name" htmlFor="bn"><Input id="bn" required minLength={2} value={f.business_name} onChange={set("business_name")} /></Field>
             <Field label="Business category" htmlFor="bc"><Select id="bc" value={f.business_category} onChange={set("business_category")}>{CATS.map((c) => <option key={c}>{c}</option>)}</Select></Field>
@@ -225,7 +242,7 @@ export function RegisterBusiness() {
           </div>
         </section>
         <section className="space-y-4 border-t border-slate-100 pt-6">
-          <p className="text-sm font-semibold text-navy">Owner account</p>
+          <p className="text-sm font-semibold text-heading">Owner account</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Owner name" htmlFor="on"><Input id="on" required minLength={2} value={f.owner_name} onChange={set("owner_name")} /></Field>
             <Field label="Email address" htmlFor="oe"><Input id="oe" type="email" required value={f.email} onChange={set("email")} /></Field>
@@ -233,12 +250,12 @@ export function RegisterBusiness() {
           <Field label="Password" htmlFor="op"><PasswordInput id="op" required minLength={8} autoComplete="new-password" value={f.password} onChange={set("password")} /><PasswordChecklist value={f.password} /></Field>
         </section>
         <section className="space-y-3 border-t border-slate-100 pt-6">
-          <p className="text-sm font-semibold text-navy">Subscription plan</p>
+          <p className="text-sm font-semibold text-heading">Subscription plan</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {plans?.map((p) => (
               <label key={p.code} className={`cursor-pointer rounded-xl border p-4 transition ${f.plan_code === p.code ? "border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-500" : "border-slate-200 hover:border-slate-300"}`}>
                 <input type="radio" name="plan" className="sr-only" checked={f.plan_code === p.code} onChange={() => setF({ ...f, plan_code: p.code })} />
-                <p className="font-semibold text-navy">{p.name}</p><p className="num text-sm text-slate-500">{formatPeso(p.monthly_price, true)}/month</p>
+                <p className="font-semibold text-heading">{p.name}</p><p className="num text-sm text-slate-500">{formatPeso(p.monthly_price, true)}/month</p>
               </label>
             ))}
           </div>

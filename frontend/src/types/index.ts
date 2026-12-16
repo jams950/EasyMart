@@ -149,7 +149,7 @@ export interface Order {
   payment: { method: string; status: string } | null;
   delivery_address?: string | null;
   notes?: string | null;
-  items?: { id: number; store_product_id: number; product_name: string; sku: string; unit_price: number; quantity: number; line_total: number }[];
+  items?: { id: number; store_product_id: number; product_name: string; sku: string; unit_price: number; quantity: number; line_total: number; image_url?: string | null }[];
   history?: { status: OrderStatus; label: string; note: string | null; created_at: string }[];
   allowed_transitions?: OrderStatus[];
 }

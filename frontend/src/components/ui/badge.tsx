@@ -8,7 +8,7 @@ const tones = {
   amber: "bg-amber-50 text-amber-800 ring-amber-200",
   red: "bg-red-50 text-red-700 ring-red-200",
   violet: "bg-violet-50 text-violet-700 ring-violet-200",
-  navy: "bg-navy text-white ring-navy",
+  navy: "bg-primary text-primary-fg ring-primary",
 };
 export type Tone = keyof typeof tones;
 
@@ -17,8 +17,9 @@ export const Badge = ({ tone = "gray", className, ...p }: HTMLAttributes<HTMLSpa
 );
 
 const STATUS_TONES: Record<string, Tone> = {
-  pending: "amber", confirmed: "blue", preparing: "violet", ready_for_pickup: "green", out_for_delivery: "green",
-  completed: "green", cancelled: "gray", rejected: "red",
+  // Orders: active = blue, processing = purple, ready / on the way = orange, completed = green, cancelled / rejected = red.
+  pending: "blue", confirmed: "blue", preparing: "violet", ready_for_pickup: "amber", out_for_delivery: "amber",
+  completed: "green", cancelled: "red", rejected: "red",
   approved: "green", suspended: "red", active: "green", inactive: "gray", trial: "blue", past_due: "amber",
   disabled: "gray", in_stock: "green", low_stock: "amber", out_of_stock: "red", archived: "gray",
   reserved: "blue", released: "gray", committed: "green", expired: "gray", failed: "red",
@@ -31,7 +32,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
   const tone = STATUS_TONES[status] ?? "gray";
   return (
     <Badge tone={tone} className={className}>
-      <span className={cn("h-1.5 w-1.5 rounded-full", { gray: "bg-slate-400", green: "bg-emerald-500", blue: "bg-blue-500", amber: "bg-amber-500", red: "bg-red-500", violet: "bg-violet-500", navy: "bg-white" }[tone])} />
+      <span className={cn("h-1.5 w-1.5 rounded-full", { gray: "bg-slate-400", green: "bg-emerald-500", blue: "bg-blue-500", amber: "bg-amber-500", red: "bg-red-500", violet: "bg-violet-500", navy: "bg-card" }[tone])} />
       {LABELS[status] ?? titleCase(status)}
     </Badge>
   );
