@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Bell, CheckCheck } from "lucide-react";
-import { analytics, errorMessage, get, identity, patch, post } from "@/services/api";
-import type { Me, Notification } from "@/types";
+import { analytics, api, del, errorMessage, get, identity, patch, post } from "@/services/api";
+import type { Me, Notification, User } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +44,34 @@ export function NotificationsPage() {
         ) : <EmptyState icon={Bell} title="No notifications" description="You're all caught up." />}
       </Card>
     </div>
+  );
+}
+
+export function AvatarCard() {
+  const { me, setMe } = useAuth();
+  const done = (u: User) => setMe({ ...me!, user: { ...me!.user, avatar_url: u.avatar_url } });
+  const up = useMutation({
+    mutationFn: async (file: File) => { const fd = new FormData(); fd.append("file", file); return (await api.post<User>(identity("/me/avatar"), fd)).data; },
+    onSuccess: (u) => { done(u); toast.success("Profile photo updated"); }, onError: (e) => toast.error(errorMessage(e)),
+  });
+  const rm = useMutation({ mutationFn: () => del<User>(identity("/me/avatar")), onSuccess: (u) => { done(u); toast.success("Profile photo removed"); }, onError: (e) => toast.error(errorMessage(e)) });
+  const url = me!.user.avatar_url;
+  return (
+    <Card>
+      <CardHeader><div><CardTitle>Profile photo</CardTitle><CardDescription>JPG, PNG or WebP, up to 2 MB.</CardDescription></div></CardHeader>
+      <CardContent className="flex items-center gap-4">
+        {url ? <img src={url} alt="Your profile photo" className="h-16 w-16 rounded-full object-cover ring-2 ring-border" />
+          : <span className="grid h-16 w-16 place-items-center rounded-full bg-navy text-lg font-bold text-white">{me!.user.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-surface focus-within:ring-2 focus-within:ring-primary">
+            {up.isPending ? "Uploading…" : url ? "Change photo" : "Upload photo"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={up.isPending}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) up.mutate(f); e.target.value = ""; }} />
+          </label>
+          {url && <Button variant="ghost" size="sm" loading={rm.isPending} onClick={() => rm.mutate()}>Remove</Button>}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -97,6 +125,7 @@ export function AccountSettingsPage({ showAddress }: { showAddress?: boolean }) 
   return (
     <div className="space-y-6">
       <PageHeader title="Account Settings" description="Manage your profile and security." />
+      <AvatarCard />
       <ProfileForm showAddress={showAddress} />
       <AccessibilitySettings />
       <PasswordForm />

@@ -28,6 +28,9 @@ const ART: Record<string, [string, string]> = {
   "Women's Clothing": ["womens-clothing", "from-blue-50 to-indigo-100"],
   Footwear: ["footwear", "from-violet-50 to-indigo-100"],
   Kitchenware: ["kitchenware", "from-slate-50 to-violet-100"],
+  Seafood: ["seafood", "from-sky-50 to-cyan-100"],
+  "Meat & Poultry": ["meat-poultry", "from-rose-50 to-orange-100"],
+  "Other Grocery Products": ["other-grocery", "from-slate-50 to-sky-100"],
 };
 const DEFAULT_ART: [string, string] = ["default", "from-amber-50 to-orange-100"];
 

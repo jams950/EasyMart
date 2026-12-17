@@ -57,3 +57,13 @@
 .a11y-big-targets input:not([type="checkbox"]):not([type="radio"]) { min-height: 48px; }
 .a11y-big-targets nav a { min-height: 44px; }
 .a11y-big-targets input[type="checkbox"], .a11y-big-targets input[type="radio"] { width: 1.4rem; height: 1.4rem; }
+
+/* Printing: only the receipt (or report) area, on white, without the app chrome. */
+@media print {
+  @page { margin: 12mm; }
+  html, body { background: #fff !important; color-scheme: light; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; box-shadow: none !important; }
+  .no-print { display: none !important; }
+}

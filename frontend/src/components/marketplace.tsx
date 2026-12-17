@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Cpu, Eye, Info, MapPin, Minus, Package, Phone, Plus, Search, ShoppingCart, SlidersHorizontal, Store as StoreIcon, Tag, Truck, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Cpu, Eye, ImageOff, Info, ShieldCheck, MapPin, Minus, Package, Phone, PlayCircle, Plus, Search, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Star, Store as StoreIcon, Tag, Truck, Users, X } from "lucide-react";
 import { catalog, errorMessage, get, identity, orders, post } from "@/services/api";
 import type { Cart, Category, Listing, SearchHit, SearchResponse, Store } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,6 +18,10 @@ import { ProductImage, categoryIcon } from "./ProductImage";
 import { usePriceChange } from "@/hooks/livePrices";
 import { CategoryRail } from "./CategoryTiles";
 import { flyToCart, showCartToast } from "./CartFeedback";
+import { FollowButton, PhotoNotice, useLocations, PriceTag, ReportPhotoButton, SellerPhotoBadge, StorePhoto, photoSource, ProductVideo, RatingSold, ReviewsPanel, ShareButton, Shelf, WishlistButton, rememberViewed, useStoreSocial } from "./shop";
+
+/** What a product card needs: a search hit, or a plain listing (home shelves, wishlist, recently viewed). */
+export type CardHit = Omit<SearchHit, "score" | "offer_count" | "lowest_price"> & Partial<Pick<SearchHit, "offer_count" | "lowest_price">>;
 
 export const useCategories = () => useQuery({ queryKey: ["categories"], queryFn: () => get<Category[]>(catalog("/categories")), staleTime: 10 * 60_000 });
 export const useCities = () => useQuery({ queryKey: ["cities"], queryFn: () => get<string[]>(identity("/stores/cities")), staleTime: 10 * 60_000 });
@@ -83,7 +87,7 @@ function StockLine({ status, qty, updated, className }: { status: string; qty: n
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm", className)}>
       <StatusBadge status={status} />
-      {status !== "out_of_stock" && <span className="num inline-flex items-center gap-1 font-medium text-blue-700"><Package className="h-3.5 w-3.5" />{qty} available</span>}
+      {status !== "out_of_stock" && status !== "unavailable" && <span className="num inline-flex items-center gap-1 font-medium text-blue-700"><Package className="h-3.5 w-3.5" />{qty} available</span>}
       {updated && <span className="inline-flex items-center gap-1 text-slate-500"><Clock className="h-3.5 w-3.5" />Updated {timeAgo(updated)}</span>}
     </div>
   );
@@ -109,39 +113,47 @@ function QtyStepper({ qty, setQty, max, disabled }: { qty: number; setQty: (n: n
 
 /* ------------------------------------------------------------------ product card + quick view */
 
-export function ProductCard({ hit, base }: { hit: SearchHit; base: string }) {
+export function ProductCard({ hit, base }: { hit: CardHit; base: string }) {
   const add = useAddToCart();
   const here = useHere();
   const [quick, setQuick] = useState(false);
-  const cheapest = hit.offer_count > 1 && hit.price === hit.lowest_price;
-  const soldOut = hit.stock_status === "out_of_stock";
-  const title = productTitle(hit.name, hit.brand);
+  const offers = hit.offer_count ?? 1;
+  const cheapest = offers > 1 && hit.price === hit.lowest_price;
+  const soldOut = hit.stock_status === "out_of_stock" || hit.stock_status === "unavailable";
+  const title = productTitle(hit.name, hit.brand) + ("variant" in hit && hit.variant ? ` ${hit.variant}` : "");
   return (
     <Card data-fly-source className="group flex flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lift">
       <div className="relative">
         <Link to={`${base}/${hit.listing_id}`} state={here} className="relative block aspect-square overflow-hidden border-b border-slate-100 bg-white" tabIndex={-1} aria-hidden>
           <ProductImage src={hit.image_url} name={title} className={cn("transition-transform duration-500 ease-out group-hover:scale-105", soldOut && "opacity-60 grayscale")} />
-          {soldOut && <span className="absolute inset-x-0 bottom-0 bg-red-600/90 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-white">Out of stock</span>}
+          {soldOut ? <span className={cn("absolute inset-x-0 bottom-0 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-white", hit.stock_status === "unavailable" ? "bg-slate-600/90" : "bg-red-600/90")}>{hit.stock_status === "unavailable" ? "Temporarily unavailable" : "Out of stock"}</span>
+            : <PhotoNotice url={hit.image_url} className="absolute bottom-2 left-2" />}
         </Link>
-        <div className="pointer-events-none absolute left-3 top-3 flex gap-1.5">
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
+          {hit.discount_pct ? <span className="num rounded-md bg-amber-400 px-1.5 py-0.5 text-xs font-extrabold text-[#142B4A] shadow-sm">-{hit.discount_pct}%</span> : null}
           {cheapest && <Badge tone="amber" className="shadow-sm">Lowest price</Badge>}
-          {hit.offer_count > 1 && !cheapest && <Badge className="shadow-sm">{hit.offer_count} stores</Badge>}
+          {offers > 1 && !cheapest && <Badge className="shadow-sm">{offers} stores</Badge>}
+          {hit.video_url && <Badge tone="navy" className="shadow-sm"><PlayCircle className="h-3 w-3" />Video</Badge>}
         </div>
-        <button type="button" onClick={() => setQuick(true)} aria-label={`Quick view: ${title}`}
-          className="absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-slate-700 shadow-card ring-1 ring-black/5 transition hover:text-blue-700 sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100 dark:text-neutral-900">
-          <Eye className="h-4 w-4" />
-        </button>
+        <div className="absolute right-2.5 top-2.5 flex flex-col gap-1.5">
+          <WishlistButton id={hit.listing_id} name={title} />
+          <button type="button" onClick={() => setQuick(true)} aria-label={`Quick view: ${title}`}
+            className="grid h-9 w-9 place-items-center rounded-full bg-white/95 text-slate-700 shadow-card ring-1 ring-black/5 transition hover:text-primary sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100 dark:text-neutral-900">
+            <Eye className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <p className="hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:block">{hit.category}</p>
-        <Link to={`${base}/${hit.listing_id}`} state={here} className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-heading hover:text-blue-700 sm:text-base">
+        <Link to={`${base}/${hit.listing_id}`} state={here} className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-heading hover:text-primary sm:text-base">
           {title}{hit.unit ? <span className="font-normal text-slate-500"> · {hit.unit}</span> : null}
         </Link>
+        <RatingSold avg={hit.rating_avg} count={hit.rating_count} sold={hit.sold_count} className="mt-1.5" />
         <p className="mt-2 flex min-w-0 items-center gap-1 text-xs text-slate-500"><StoreIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{hit.store_name}</span><span className="hidden text-slate-300 sm:inline">·</span><MapPin className="hidden h-3.5 w-3.5 shrink-0 sm:inline" /><span className="hidden sm:inline">{hit.city}</span></p>
         <div className="mt-auto flex items-end justify-between gap-2 pt-3 sm:pt-4">
-          <div>
-            <p className="num font-display text-base font-bold text-heading sm:text-lg">{formatPeso(hit.price)}<LivePriceNote listingId={hit.listing_id} current={hit.price} /></p>
-            <div className="mt-1 flex items-center gap-2"><StatusBadge status={hit.stock_status} /><span className="hidden text-[11px] text-slate-400 sm:inline">{timeAgo(hit.inventory_updated_at)}</span></div>
+          <div className="min-w-0">
+            <PriceTag price={hit.price} was={hit.compare_at_price} pct={hit.discount_pct} size="sm" after={<LivePriceNote listingId={hit.listing_id} current={hit.price} />} />
+            <div className="mt-1 flex items-center gap-2"><StatusBadge status={hit.stock_status} />{hit.stock_status === "low_stock" && <span className="num text-[11px] font-medium text-amber-700">{hit.available_quantity} left</span>}</div>
           </div>
           <Button size="icon" variant="accent" aria-label={`Add ${title} to cart`} disabled={soldOut} onClick={(e) => add(hit.listing_id, 1, { name: title, from: flySource(e) })}><ShoppingCart /></Button>
         </div>
@@ -152,7 +164,7 @@ export function ProductCard({ hit, base }: { hit: SearchHit; base: string }) {
 }
 
 /** Quick product preview in a modal: enough to decide and add to cart without leaving the list. */
-function QuickView({ hit, base, open, onOpenChange }: { hit: SearchHit; base: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+function QuickView({ hit, base, open, onOpenChange }: { hit: CardHit; base: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const add = useAddToCart();
   const here = useHere();
   const [qty, setQty] = useState(1);
@@ -165,9 +177,10 @@ function QuickView({ hit, base, open, onOpenChange }: { hit: SearchHit; base: st
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:gap-6">
         <div data-fly-source className="aspect-square max-h-[40dvh] overflow-hidden rounded-xl border border-slate-200 bg-white sm:max-h-none"><ProductImage src={hit.image_url} name={title} className="p-4" /></div>
         <div className="flex min-w-0 flex-col">
-          <p className="num font-display text-3xl font-bold text-heading">{formatPeso(hit.price)}</p>
-          <div className="mt-2"><PriceHint lowest={hit.price === hit.lowest_price} count={hit.offer_count}
-            cheaper={<span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">From <span className="num">{formatPeso(hit.lowest_price)}</span> at another store</span>} /></div>
+          <PriceTag price={hit.price} was={hit.compare_at_price} pct={hit.discount_pct} size="lg" />
+          <RatingSold avg={hit.rating_avg} count={hit.rating_count} sold={hit.sold_count} className="mt-2 text-sm" />
+          <div className="mt-2"><PriceHint lowest={hit.price === hit.lowest_price} count={hit.offer_count ?? 1}
+            cheaper={<span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">From <span className="num">{formatPeso(hit.lowest_price ?? hit.price)}</span> at another store</span>} /></div>
           <StockLine className="mt-4" status={hit.stock_status} qty={hit.available_quantity} updated={hit.inventory_updated_at} />
           <div className="mt-4 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm">
             <StoreIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
@@ -180,8 +193,9 @@ function QuickView({ hit, base, open, onOpenChange }: { hit: SearchHit; base: st
               onClick={(e) => { add(hit.listing_id, Math.min(qty, max), { name: title, from: e.currentTarget.closest("[role=dialog]")?.querySelector("[data-fly-source]") }); onOpenChange(false); }}>
               <ShoppingCart />{soldOut ? "Out of stock" : "Add to cart"}
             </Button>
+            <WishlistButton id={hit.listing_id} name={title} className="h-12 w-12" />
           </div>
-          <Link to={`${base}/${hit.listing_id}`} state={here} className="mt-3 text-center text-sm font-medium text-blue-700 hover:underline">View full details and compare stores</Link>
+          <Link to={`${base}/${hit.listing_id}`} state={here} className="mt-3 text-center text-sm font-medium text-primary hover:underline">View full details, reviews and other stores</Link>
         </div>
       </div>
     </Dialog>
@@ -272,7 +286,7 @@ export function MarketplaceView({ base, storeBase = base.replace(/products$/, "s
   });
   useEffect(() => setQ(sp.get("q") ?? ""), [sp]);
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); if (k !== "page") n.delete("page"); setSp(n); };
-  const active = ["category_id", "city", "min_price", "max_price", "in_stock"].filter((k) => sp.get(k));
+  const active = ["category_id", "city", "min_price", "max_price", "in_stock", "on_sale"].filter((k) => sp.get(k));
   const clearFilters = () => { const n = new URLSearchParams(); if (sp.get("q")) n.set("q", sp.get("q")!); if (sp.get("sort")) n.set("sort", sp.get("sort")!); setSp(n); };
   const clearAll = () => { const n = new URLSearchParams(); if (sp.get("sort")) n.set("sort", sp.get("sort")!); setSp(n); };
   const goToPage = (p: number) => { set("page", p > 1 ? String(p) : null); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -288,6 +302,7 @@ export function MarketplaceView({ base, storeBase = base.replace(/products$/, "s
     chips.push({ key: "price", label: lo && hi ? `₱${lo} – ₱${hi}` : lo ? `From ₱${lo}` : `Up to ₱${hi}`, clear: () => { const n = new URLSearchParams(sp); n.delete("min_price"); n.delete("max_price"); n.delete("page"); setSp(n); } });
   }
   if (sp.get("in_stock") === "true") chips.push({ key: "in_stock", label: "In stock only", clear: () => set("in_stock", null) });
+  if (sp.get("on_sale") === "true") chips.push({ key: "on_sale", label: "On sale", clear: () => set("on_sale", null) });
   // Remount the uncontrolled price inputs whenever the URL values change (e.g. "Clear filters"), so they never show stale numbers.
   const priceKey = `${sp.get("min_price") ?? ""}-${sp.get("max_price") ?? ""}`;
 
@@ -310,6 +325,10 @@ export function MarketplaceView({ base, storeBase = base.replace(/products$/, "s
       <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-emerald-600" checked={sp.get("in_stock") === "true"} onChange={(e) => set("in_stock", e.target.checked ? "true" : null)} />
         In stock only
+      </label>
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" className="h-4 w-4 rounded border-slate-300 accent-amber-500" checked={sp.get("on_sale") === "true"} onChange={(e) => set("on_sale", e.target.checked ? "true" : null)} />
+        <Tag className="h-3.5 w-3.5 text-amber-600" />On sale
       </label>
       {active.length > 0 && <Button variant="ghost" size="sm" onClick={clearFilters}><X />Clear filters</Button>}
     </div>
@@ -342,8 +361,9 @@ export function MarketplaceView({ base, storeBase = base.replace(/products$/, "s
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <SearchMetaBar meta={data?.search} total={data?.total} />
             <Select className="h-9 w-auto" value={sp.get("sort") ?? "relevance"} onChange={(e) => set("sort", e.target.value === "relevance" ? null : e.target.value)} aria-label="Sort">
-              <option value="relevance">Best match</option><option value="price_asc">Price: low to high</option>
-              <option value="price_desc">Price: high to low</option><option value="availability">Most available</option><option value="newest">Recently updated</option>
+              <option value="relevance">Best match</option><option value="best_selling">Best selling</option><option value="top_rated">Top rated</option>
+              <option value="discount">Biggest discount</option><option value="newest">Newest</option><option value="price_asc">Price: low to high</option>
+              <option value="price_desc">Price: high to low</option><option value="availability">Most available</option>
             </Select>
           </div>
           {chips.length > 0 && (
@@ -376,25 +396,52 @@ export function MarketplaceView({ base, storeBase = base.replace(/products$/, "s
 
 /* ------------------------------------------------------------------ product details */
 
+/** Add to cart, then go straight to the cart with only this item selected for checkout. */
+function useBuyNow(cartHref: string) {
+  const { me } = useAuth();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: (v: { id: number; qty: number }) => post<Cart>(orders("/cart/items"), { store_product_id: v.id, quantity: v.qty }),
+    onSuccess: (cart, v) => { qc.setQueryData(["cart"], cart); nav(`${cartHref}?buy=${v.id}`); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return {
+    pending: m.isPending,
+    buy: (id: number, qty: number) => {
+      if (!me) { nav(`/login?next=${encodeURIComponent(location.pathname)}`); toast("Log in as a customer to buy."); return; }
+      if (me.user.role !== "customer") { toast.error("Only customer accounts can place orders."); return; }
+      m.mutate({ id, qty });
+    },
+  };
+}
+
 export function ProductDetailView({ base, storeBase, listBase, homeHref }: { base: string; storeBase: string; listBase: string; homeHref: string }) {
   const { id } = useParams();
   const add = useAddToCart();
+  const buyNow = useBuyNow("/app/cart");
   const came = useCameFrom();
   const here = useHere();
   const photo = useRef<HTMLDivElement>(null);
   const [qty, setQty] = useState(1);
+  const [shot, setShot] = useState(0);
   const [storeInfo, setStoreInfo] = useState(false);
-  const { data, isLoading, error } = useQuery({ queryKey: ["listing", id], queryFn: () => get<{ listing: Listing; other_offers: Listing[]; availability_note: string }>(catalog(`/listings/${id}`)) });
-  useEffect(() => setQty(1), [id]);
+  const { data, isLoading, error } = useQuery({ queryKey: ["listing", id], queryFn: () => get<{ listing: Listing; other_offers: Listing[]; related: Listing[]; availability_note: string }>(catalog(`/listings/${id}`)) });
+  const social = useStoreSocial(data?.listing.store_id);
+  useEffect(() => { setQty(1); setShot(0); }, [id]);
+  useEffect(() => { if (data) rememberViewed(data.listing.listing_id, data.listing.category_id); }, [data]);
   if (isLoading) return <div className="grid grid-cols-1 gap-8 md:grid-cols-2"><Skeleton className="aspect-square rounded-2xl" /><div className="space-y-4"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-6 w-1/3" /><Skeleton className="h-32" /></div></div>;
   if (error || !data) return <ErrorState message={errorMessage(error, "Product not found")} />;
   const l = data.listing;
   const all = [l, ...data.other_offers].sort((a, b) => a.price - b.price);
   const cheapest = all[0];
   const maxQty = Math.max(1, Math.min(99, l.available_quantity));
-  const soldOut = l.stock_status === "out_of_stock";
-  const title = productTitle(l.name, l.brand);
+  const unavailable = l.stock_status === "unavailable";
+  const soldOut = l.stock_status === "out_of_stock" || unavailable;
+  const title = productTitle(l.name, l.brand) + (l.variant ? ` ${l.variant}` : "");
   const categoryHref = `${listBase}?category_id=${l.category_id}`;
+  const gallery = [l.image_url, ...(l.images ?? []).map((g) => g.url)].filter(Boolean) as string[];
+  const current = gallery[Math.min(shot, Math.max(0, gallery.length - 1))] ?? null;
   // Hopping between offers of the same product keeps the original list as the "Back" target.
   const keep: NavFrom = came.from ? came : here;
   return (
@@ -415,15 +462,41 @@ export function ProductDetailView({ base, storeBase, listBase, homeHref }: { bas
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <div ref={photo} className="aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-white"><ProductImage src={l.image_url} name={title} className="p-4 sm:p-6" /></div>
+        <div>
+          <div ref={photo} className="relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <ProductImage src={current} name={title} className="p-4 sm:p-6" />
+            {l.discount_pct ? <span className="num absolute left-4 top-4 rounded-lg bg-amber-400 px-2 py-1 text-sm font-extrabold text-[#142B4A] shadow">-{l.discount_pct}%</span> : null}
+          </div>
+          {gallery.length > 1 && (
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Product photos">
+              {gallery.map((g, i) => (
+                <button key={g} type="button" role="tab" aria-selected={i === shot} aria-label={`Photo ${i + 1} of ${gallery.length}`} onClick={() => setShot(i)}
+                  className={cn("aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition", i === shot ? "border-primary" : "border-slate-200 hover:border-slate-300")}>
+                  <ProductImage src={g} name={title} compact />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {photoSource(current) === "seller" ? <SellerPhotoBadge />
+              : <p className="flex items-start gap-1.5 text-xs text-slate-600"><ImageOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />{photoSource(current) === "library" ? "Reference photo, not the store's own. Check the brand, variant and size below." : "The store hasn't uploaded a photo of this product yet."}</p>}
+            <ReportPhotoButton listingId={l.listing_id} />
+          </div>
+          {l.video_url && <div className="mt-4"><p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-heading"><PlayCircle className="h-4 w-4 text-primary" />Product video</p><ProductVideo url={l.video_url} title={title} /></div>}
+        </div>
         <div className="min-w-0">
-          <Link to={categoryHref} className="inline-flex items-center rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold text-heading hover:bg-navy-100 dark:bg-slate-100">{l.category}</Link>
+          <Link to={categoryHref} className="inline-flex items-center rounded-full bg-sky-soft px-2.5 py-1 text-xs font-semibold text-primary hover:bg-navy-50">{l.category}</Link>
           <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{title}</h1>
-          {l.unit && <p className="mt-1 text-slate-500">Size: {l.unit}</p>}
+          <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {[["Brand", l.brand], ["Variant", l.variant], ["Size / weight", l.unit]].filter(([, v]) => v).map(([k, v]) => (
+              <div key={k} className="flex gap-1.5"><dt className="text-slate-500">{k}:</dt><dd className="font-medium text-heading">{v}</dd></div>
+            ))}
+          </dl>
+          <RatingSold avg={l.rating_avg} count={l.rating_count} sold={l.sold_count} className="mt-2 text-sm" />
 
           <div className="mt-5 rounded-2xl border border-slate-200 bg-card p-4 shadow-card sm:p-5">
             <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-              <p className="num font-display text-4xl font-bold text-heading">{formatPeso(l.price)}<LivePriceNote listingId={l.listing_id} current={l.price} /></p>
+              <PriceTag price={l.price} was={l.compare_at_price} pct={l.discount_pct} size="lg" after={<LivePriceNote listingId={l.listing_id} current={l.price} />} />
               <div className="mb-1"><PriceHint lowest={cheapest.listing_id === l.listing_id} count={all.length}
                 cheaper={<Link to={`${base}/${cheapest.listing_id}`} state={keep} className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100">
                   <span className="num">{formatPeso(l.price - cheapest.price)}</span> cheaper at {cheapest.store_name}<ChevronRight className="h-3.5 w-3.5" /></Link>} /></div>
@@ -434,22 +507,38 @@ export function ProductDetailView({ base, storeBase, listBase, homeHref }: { bas
             </div>
             <div className="mt-5 flex items-center gap-3">
               <QtyStepper qty={qty} setQty={setQty} max={maxQty} disabled={soldOut} />
-              <Button size="lg" variant="accent" className="h-12 flex-1" disabled={soldOut} onClick={() => add(l.listing_id, Math.min(qty, maxQty), { name: title, from: photo.current })}>
-                <ShoppingCart />{soldOut ? "Out of stock" : <>Add to cart · <span className="num">{formatPeso(l.price * Math.min(qty, maxQty))}</span></>}
+              {!soldOut && <span className="num text-xs text-slate-500">Max {maxQty}</span>}
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Button size="lg" variant="outline" className="h-12 border-primary text-primary hover:bg-sky-soft" disabled={soldOut} onClick={() => add(l.listing_id, Math.min(qty, maxQty), { name: title, from: photo.current })}>
+                <ShoppingCart />{unavailable ? "Unavailable" : soldOut ? "Out of stock" : "Add to cart"}
+              </Button>
+              <Button size="lg" variant="accent" className="h-12" disabled={soldOut} loading={buyNow.pending} onClick={() => buyNow.buy(l.listing_id, Math.min(qty, maxQty))}>
+                <ShoppingBag />Buy now · <span className="num">{formatPeso(l.price * Math.min(qty, maxQty))}</span>
               </Button>
             </div>
-          </div>
-
-          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-card p-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy text-white"><StoreIcon className="h-5 w-5" /></span>
-            <div className="min-w-0 flex-1">
-              <Link to={`${storeBase}/${l.store_id}`} state={here} className="block truncate font-semibold text-heading hover:text-blue-700">{l.store_name}</Link>
-              <p className="flex items-start gap-1 text-sm text-slate-500"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{l.address}</p>
+            <div className="mt-3 flex gap-3">
+              <WishlistButton id={l.listing_id} name={title} withLabel className="flex-1" />
+              <ShareButton title={title} path={`${base}/${l.listing_id}`} className="flex-1" />
             </div>
-            <Button variant="ghost" size="sm" onClick={() => setStoreInfo(true)} aria-label={`About ${l.store_name}`}><Info /><span className="hidden sm:inline">Store info</span></Button>
           </div>
 
-          {l.description && <div className="mt-5"><h2 className="text-sm font-semibold text-heading">Description</h2><p className="mt-1 leading-relaxed text-slate-600">{l.description}</p></div>}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-card p-3">
+            <div className="flex items-center gap-3">
+              <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl"><StorePhoto url={l.store_photo_url} name={l.store_name} compact /></span>
+              <div className="min-w-0 flex-1">
+                <Link to={`${storeBase}/${l.store_id}`} state={here} className="block truncate font-semibold text-heading hover:text-primary">{l.store_name}</Link>
+                <p className="flex items-start gap-1 text-sm text-slate-500"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{l.address}</p>
+              </div>
+              <FollowButton storeId={l.store_id} storeName={l.store_name} size="sm" />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              {social.data && <><span className="num inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{social.data.followers} followers</span><span className="num inline-flex items-center gap-1"><ShoppingBag className="h-3.5 w-3.5" />{social.data.sold_count} sold</span></>}
+              <button type="button" onClick={() => setStoreInfo(true)} className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline"><Info className="h-3.5 w-3.5" />Hours & contact</button>
+            </div>
+          </div>
+
+          {l.description && <div className="mt-5"><h2 className="text-sm font-semibold text-heading">Description</h2><p className="mt-1 whitespace-pre-line leading-relaxed text-slate-600">{l.description}</p></div>}
           <p className="mt-4 flex gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><Info className="h-4 w-4 shrink-0 text-blue-600" />{data.availability_note}</p>
         </div>
       </div>
@@ -459,22 +548,24 @@ export function ProductDetailView({ base, storeBase, listBase, homeHref }: { bas
           <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-lg font-semibold">Compare prices across {all.length} stores</h2></div>
           <div className="divide-y divide-slate-100">
             {all.map((o, i) => {
-              const current = o.listing_id === l.listing_id;
+              const isCurrent = o.listing_id === l.listing_id;
               return (
-                <div key={o.listing_id} className={cn("grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 sm:grid-cols-[1fr_auto_6rem_7rem]", current && "bg-navy-50/60 dark:bg-slate-50")}>
+                <div key={o.listing_id} className={cn("grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 sm:grid-cols-[1fr_auto_6rem_7rem]", isCurrent && "bg-sky-soft/60")}>
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-1.5 font-semibold text-heading">{o.store_name}{i === 0 && <Badge tone="amber">Lowest</Badge>}{current && <Badge tone="navy">Viewing</Badge>}</p>
+                    <p className="flex flex-wrap items-center gap-1.5 font-semibold text-heading">{o.store_name}{i === 0 && <Badge tone="amber">Lowest</Badge>}{isCurrent && <Badge tone="navy">Viewing</Badge>}</p>
                     <p className="text-sm text-slate-500">{o.city} · updated {timeAgo(o.inventory_updated_at)}</p>
                   </div>
                   <p className="num text-right font-display text-lg font-bold text-heading sm:order-3 sm:text-base">{formatPeso(o.price)}</p>
                   <div className="sm:order-2"><StatusBadge status={o.stock_status} /></div>
-                  <div className="text-right sm:order-4">{!current && <Button variant="outline" size="sm" className="w-full sm:w-28" asChild><Link to={`${base}/${o.listing_id}`} state={keep}>View offer</Link></Button>}</div>
+                  <div className="text-right sm:order-4">{!isCurrent && <Button variant="outline" size="sm" className="w-full sm:w-28" asChild><Link to={`${base}/${o.listing_id}`} state={keep}>View offer</Link></Button>}</div>
                 </div>
               );
             })}
           </div>
         </Card>
       )}
+      <div className="mt-10"><ReviewsPanel listingId={l.listing_id} /></div>
+      <Shelf title="You may also like" subtitle={`More ${l.category} from local stores`} icon={Sparkles} items={data.related} seeAll={categoryHref} render={(h) => <ProductCard hit={h} base={base} />} />
       <StoreInfoDialog storeId={l.store_id} open={storeInfo} onOpenChange={setStoreInfo} storeHref={`${storeBase}/${l.store_id}`} />
     </div>
   );
@@ -510,7 +601,7 @@ function StoreInfoDialog({ storeId, open, onOpenChange, storeHref }: { storeId: 
 
 const BUSINESS_TYPES = ["Grocery", "Convenience", "Hardware", "Clothing", "School & Office Supplies", "General Merchandise"];
 
-export function StoreDirectoryView({ base, title = "Explore Stores" }: { base: string; title?: string }) {
+export function StoreDirectoryView({ base, title = "Explore Stores", productsHref }: { base: string; title?: string; productsHref?: string }) {
   const [sp, setSp] = useSearchParams();
   const q = sp.get("q") ?? "";
   const city = sp.get("city") ?? "";
@@ -520,13 +611,14 @@ export function StoreDirectoryView({ base, title = "Explore Stores" }: { base: s
   const update = (patch: Record<string, string>) => { const n = new URLSearchParams(sp); Object.entries(patch).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); setSp(n, { replace: true }); };
   // Search as you type, a moment after the last keystroke. The URL keeps it, so Back restores the results.
   useEffect(() => { const t = setTimeout(() => { if (text.trim() !== q) update({ q: text.trim() }); }, 300); return () => clearTimeout(t); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: cities } = useCities();
+  const { data: loc } = useLocations();
+  const cities = loc?.municipalities.map((m) => m.name);
   const { data: counts } = useStoreCounts();
   const { data, isLoading, error } = useQuery({ queryKey: ["stores", q, city, category], queryFn: () => get<Store[]>(identity("/stores"), { q: q || undefined, city: city || undefined, category: category || undefined }), placeholderData: keepPreviousData });
   const town = city || cities?.find((c) => c.toLowerCase() === q.trim().toLowerCase());
   return (
     <div>
-      <div className="mb-6"><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Independent local businesses on StockSync. Search by store name or municipality.</p></div>
+      <div className="mb-6"><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Local businesses in Biliran Province. Every store is checked by StockSync: its location, details and photos of the actual store.</p></div>
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px_220px]">
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input className="h-11 pl-9" placeholder="Store name or municipality, e.g. Naval" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search stores by name or municipality" /></div>
@@ -538,17 +630,19 @@ export function StoreDirectoryView({ base, title = "Explore Stores" }: { base: s
       {!!cities?.length && (
         <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Browse by municipality">
           <span className="text-xs font-medium text-slate-500">Municipality:</span>
-          {cities.map((c) => {
+          {loc!.municipalities.map(({ name: c, store_count: n }) => {
             const on = town === c;
             return <button key={c} type="button" aria-pressed={on} onClick={() => { setText(""); update({ q: "", city: on ? "" : c }); }}
-              className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition", on ? "border-primary bg-primary text-primary-fg" : "border-slate-200 bg-card text-slate-600 hover:border-slate-300 hover:text-heading")}><MapPin className="h-3 w-3" />{c}</button>;
+              className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition", on ? "border-primary bg-primary text-primary-fg" : "border-slate-200 bg-card text-slate-600 hover:border-slate-300 hover:text-heading")}><MapPin className="h-3 w-3" />{c}<span className="num opacity-70">{n}</span></button>;
           })}
         </div>
       )}
-      {data && <p className="num mb-3 text-sm text-slate-500"><b className="text-heading">{data.length}</b> {data.length === 1 ? "store" : "stores"}{town ? <> in <b className="text-heading">{town}</b></> : q ? <> matching “{q}”</> : null}</p>}
+      {data && <p className="num mb-3 flex flex-wrap items-center gap-x-3 text-sm text-slate-500"><span><b className="text-heading">{data.length}</b> {data.length === 1 ? "store" : "stores"}{town ? <> in <b className="text-heading">{town}</b></> : q ? <> matching “{q}”</> : null}</span>
+        {q && !town && productsHref && <Link to={`${productsHref}?q=${encodeURIComponent(q)}`} className="font-medium text-primary hover:underline">Search products for “{q}” instead</Link>}</p>}
       {error ? <ErrorState message={errorMessage(error)} /> : isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-52 rounded-xl" />)}</div> :
         data?.length ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.map((s) => <StoreCard key={s.id} s={s} to={`${base}/${s.id}`} counts={counts?.[String(s.id)]} />)}</div> :
-          <Card><EmptyState icon={StoreIcon} title={town ? `No stores in ${town} yet` : "No stores match your search"} description="Try another municipality or store name."
+          <Card><EmptyState icon={StoreIcon} title={town ? `No verified stores in ${town} yet` : q || category ? "No stores match your search" : "No verified stores yet"}
+            description={q || city || category ? "Try another municipality or store name." : "Stores appear here once StockSync has checked their Biliran location and photos of the actual store."}
             action={q || city || category ? <Button variant="outline" onClick={() => { setText(""); setSp(new URLSearchParams(), { replace: true }); }}><X />Show all stores</Button> : undefined} /></Card>}
     </div>
   );
@@ -558,7 +652,9 @@ export function StoreCard({ s, to, counts, compact }: { s: Store; to: string; co
   const here = useHere();
   return (
     <Link to={to} state={here} className="group block">
-      <Card className="flex h-full flex-col p-4 transition group-hover:-translate-y-0.5 group-hover:border-slate-300 group-hover:shadow-lift sm:p-5">
+      <Card className="flex h-full flex-col overflow-hidden transition group-hover:-translate-y-0.5 group-hover:border-slate-300 group-hover:shadow-lift">
+        {!compact && <div className="h-32 border-b border-slate-100"><StorePhoto url={s.photo_url} name={s.name} /></div>}
+        <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-navy font-display text-lg font-bold text-white">
             {s.logo_url ? <img src={s.logo_url} alt="" className="h-full w-full object-cover" /> : (s.business_name ?? s.name).slice(0, 1)}
@@ -571,13 +667,14 @@ export function StoreCard({ s, to, counts, compact }: { s: Store; to: string; co
         </div>
         {!compact && s.business_description && <p className="mt-3 line-clamp-2 text-sm text-slate-500">{s.business_description}</p>}
         <div className="mt-3 space-y-1 text-xs text-slate-500">
-          <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span><b className="font-semibold text-slate-700">{s.city}</b> · {s.address}</span></p>
+          <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span><b className="font-semibold text-slate-700">{s.barangay ? `Brgy. ${s.barangay}, ` : ""}{s.city}</b> · {s.address}</span></p>
           {!compact && s.opening_hours && <p className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" />{s.opening_hours}</p>}
         </div>
         <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
           {counts ? <Badge tone="blue" className="num"><Package className="h-3 w-3" />{counts.products} products{counts.in_stock < counts.products ? ` · ${counts.in_stock} in stock` : ""}</Badge> : <Badge tone="gray">No products yet</Badge>}
           {s.offers_pickup && <Badge>Pickup</Badge>}
           {s.offers_delivery && <Badge><Truck className="h-3 w-3" />Delivery</Badge>}
+        </div>
         </div>
       </Card>
     </Link>
@@ -598,37 +695,76 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
   const add = useAddToCart();
   const store = useQuery({ queryKey: ["store", id], queryFn: () => get<Store>(identity(`/stores/${id}`)) });
   const listings = useQuery({ queryKey: ["store-listings", id], queryFn: () => get<Listing[]>(catalog(`/stores/${id}/listings`)) });
+  const social = useStoreSocial(Number(id));
+  const rating = useQuery({ queryKey: ["reviews", `/stores/${id}/reviews`, 1], queryFn: () => get<{ summary: { count: number; average: number | null } }>(orders(`/stores/${id}/reviews`)) });
+  const tab = sp.get("tab") === "reviews" ? "reviews" : "products";
   if (store.error) return <ErrorState message={errorMessage(store.error, "Store not found")} />;
   const s = store.data;
   const cats = [...new Map((listings.data ?? []).map((l) => [l.category_id, l.category])).entries()];
   const term = find.trim().toLowerCase();
   const shown = (listings.data ?? []).filter((l) => (!cat || l.category_id === cat) && (!term || productTitle(l.name, l.brand).toLowerCase().includes(term)));
-  const inStock = (listings.data ?? []).filter((l) => l.stock_status !== "out_of_stock").length;
+  const inStock = (listings.data ?? []).filter((l) => l.stock_status === "in_stock" || l.stock_status === "low_stock").length;
   const toProduct: NavFrom = { ...here, fromLabel: `Back to ${s?.name ?? "store"}` };
   return (
     <div>
       <Link to={came.from ?? back} className="mb-5 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />{came.from ? "Back" : "All stores"}</Link>
       <Card className="overflow-hidden">
-        <div className="grid-bg h-24 bg-gradient-to-r from-navy-50 to-sky-soft" />
-        <div className="-mt-10 flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end">
-          <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl border-4 border-card bg-navy font-display text-3xl font-bold text-white shadow-card">{s?.logo_url ? <img src={s.logo_url} alt="" className="h-full w-full object-cover" /> : s?.name.slice(0, 1)}</span>
-          <div className="flex-1">
-            {s ? <><h1 className="text-2xl font-bold">{s.name}</h1><p className="text-sm text-slate-500">{s.business_category} · {s.city}</p></> : <Skeleton className="h-8 w-60" />}
+        <div className="relative h-40 sm:h-56">
+          <StorePhoto url={s?.cover_url ?? s?.photo_url ?? social.data?.cover_url ?? social.data?.photo_url} name={s?.name ?? "this store"} />
+        </div>
+        <div className="-mt-10 flex flex-col gap-4 px-6 pb-5 sm:flex-row sm:items-end">
+          <span className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border-4 border-card bg-navy font-display text-3xl font-bold text-white shadow-card">{s?.logo_url ? <img src={s.logo_url} alt="" className="h-full w-full object-cover" /> : s?.name.slice(0, 1)}</span>
+          <div className="min-w-0 flex-1">
+            {s ? <>
+              <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">{s.name}<Badge tone={s.status === "active" ? "green" : "gray"}>{s.status === "active" ? "Open" : "Temporarily closed"}</Badge></h1>
+              <p className="text-sm text-slate-500">{s.business_category} · {s.barangay ? `Brgy. ${s.barangay}, ` : ""}{s.city}, Biliran</p>
+            </> : <Skeleton className="h-8 w-60" />}
           </div>
-          {s && <div className="flex flex-wrap gap-1.5">
-            {listings.data && <Badge tone="blue" className="num">{listings.data.length} products · {inStock} in stock</Badge>}
-            {s.offers_pickup && <Badge><StoreIcon className="h-3 w-3" />Pickup</Badge>}
-            {s.offers_delivery && <Badge><Truck className="h-3 w-3" />Delivery</Badge>}
-          </div>}
+          {s && <FollowButton storeId={s.id} storeName={s.name} className="sm:mb-1" />}
+        </div>
+        <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 text-center sm:grid-cols-4">
+          {[
+            { label: "Products", value: listings.data ? `${listings.data.length}` : "–", hint: listings.data ? `${inStock} in stock` : undefined, icon: Package },
+            { label: "Rating", value: rating.data?.summary.count ? (rating.data.summary.average ?? 0).toFixed(1) : "New", hint: rating.data?.summary.count ? `${rating.data.summary.count} reviews` : "No reviews yet", icon: Star },
+            { label: "Sold", value: social.data ? String(social.data.sold_count) : "–", hint: "items delivered", icon: ShoppingBag },
+            { label: "Followers", value: social.data ? String(social.data.followers) : "–", hint: undefined, icon: Users },
+          ].map((m) => (
+            <div key={m.label} className="px-3 py-3">
+              <p className="num flex items-center justify-center gap-1.5 font-display text-lg font-bold text-heading"><m.icon className="h-4 w-4 text-primary" />{m.value}</p>
+              <p className="text-xs text-slate-500">{m.label}{m.hint ? ` · ${m.hint}` : ""}</p>
+            </div>
+          ))}
         </div>
         {s && <div className="grid gap-4 border-t border-slate-100 px-6 py-4 text-sm text-slate-600 sm:grid-cols-3">
           <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{s.address}</p>
           {s.opening_hours && <p className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-slate-400" />{s.opening_hours}</p>}
           {s.phone && <p className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0 text-slate-400" /><a href={`tel:${s.phone}`} className="hover:text-blue-700">{s.phone}</a></p>}
+          {s.owner_name && <p className="flex items-center gap-2"><Users className="h-4 w-4 shrink-0 text-slate-400" />Owner: {s.owner_name}</p>}
           {s.business_description && <p className="sm:col-span-3">{s.business_description}</p>}
+          {(s.photos?.length ?? 0) > 0 && (
+            <div className="sm:col-span-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />Store photos checked by StockSync</p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {s.photos!.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-slate-200"><img src={p.url} alt={`${s.name}: ${p.kind} photo`} className="h-full w-full object-cover" loading="lazy" /></a>)}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-1.5 sm:col-span-3">
+            {s.offers_pickup && <Badge><StoreIcon className="h-3 w-3" />Pickup</Badge>}
+            {s.offers_delivery && <Badge><Truck className="h-3 w-3" />Delivery</Badge>}
+          </div>
         </div>}
       </Card>
-      <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div className="mt-6 flex gap-1 border-b border-slate-200" role="tablist">
+        {(["products", "reviews"] as const).map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setParam("tab", t === "products" ? null : t)}
+            className={cn("-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition", tab === t ? "border-primary text-heading" : "border-transparent text-slate-500 hover:text-heading")}>
+            {t === "products" ? "Products" : `Reviews${rating.data?.summary.count ? ` (${rating.data.summary.count})` : ""}`}
+          </button>
+        ))}
+      </div>
+      {tab === "reviews" ? <div className="mt-6"><ReviewsPanel storeId={Number(id)} title="What customers say" /></div> : <>
+      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           <Button size="sm" className="shrink-0" variant={cat === null ? "default" : "outline"} onClick={() => setCat(null)}>All <span className="num opacity-70">{listings.data?.length ?? 0}</span></Button>
           {cats.map(([cid, name]) => { const I = categoryIcon(name); return <Button key={cid} size="sm" className="shrink-0" variant={cat === cid ? "default" : "outline"} onClick={() => setCat(cat === cid ? null : cid)} aria-pressed={cat === cid}><I />{name}</Button>; })}
@@ -642,8 +778,8 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
         {listings.isLoading ? <div className="divide-y divide-slate-100">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="flex items-center gap-4 px-5 py-3"><Skeleton className="h-14 w-14 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/4" /></div><Skeleton className="h-5 w-16" /></div>)}</div> : shown.length ? (
           <div className="divide-y divide-slate-100">
             {shown.map((l) => {
-              const title = productTitle(l.name, l.brand);
-              const out = l.stock_status === "out_of_stock";
+              const title = productTitle(l.name, l.brand) + (l.variant ? ` ${l.variant}` : "");
+              const out = l.stock_status === "out_of_stock" || l.stock_status === "unavailable";
               return (
                 <div key={l.listing_id} data-fly-source className={cn("flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50/60 sm:gap-4 sm:px-5", out && "opacity-60")}>
                   <Link to={`${productBase}/${l.listing_id}`} state={toProduct} className="aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white" tabIndex={-1} aria-hidden><ProductImage src={l.image_url} name={title} compact /></Link>
@@ -661,6 +797,7 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
         ) : <EmptyState icon={term ? Search : undefined} title={term ? `No products match “${find.trim()}”` : "No products in this category yet"}
               action={term || cat ? <Button variant="outline" size="sm" onClick={() => { setFindText(""); setSp(new URLSearchParams(), { replace: true, state: came }); }}><X />Show all products</Button> : undefined} />}
       </Card>
+      </>}
     </div>
   );
 }

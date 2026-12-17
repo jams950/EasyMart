@@ -17,12 +17,22 @@ TRANSITIONS: dict[str, set[str]] = {
     "pending": {"confirmed", "rejected", "cancelled"},
     "confirmed": {"preparing", "cancelled"},
     "preparing": {"ready_for_pickup", "out_for_delivery", "cancelled"},
-    "ready_for_pickup": {"completed", "cancelled"},
+    # "ready_for_pickup" doubles as "Ready for Delivery" on delivery orders (same stored value, its own label).
+    "ready_for_pickup": {"out_for_delivery", "completed", "cancelled"},
     "out_for_delivery": {"completed", "cancelled"},
 }
 CUSTOMER_CANCELLABLE = {"pending", "confirmed"}
-LABELS = {"pending": "Pending", "confirmed": "Confirmed", "preparing": "Preparing", "ready_for_pickup": "Ready for Pickup",
-          "out_for_delivery": "Out for Delivery", "completed": "Completed", "cancelled": "Cancelled", "rejected": "Rejected"}
+# The customer may confirm receipt once the order is in their hands' reach.
+CUSTOMER_RECEIVABLE = {"pickup": {"ready_for_pickup"}, "delivery": {"out_for_delivery"}}
+LABELS = {"pending": "Order Placed", "confirmed": "Order Confirmed", "preparing": "Preparing Order",
+          "ready_for_pickup": "Ready for Pickup", "out_for_delivery": "Out for Delivery", "completed": "Completed",
+          "cancelled": "Cancelled", "rejected": "Rejected"}
+DELIVERY_LABELS = {**LABELS, "ready_for_pickup": "Ready for Delivery", "completed": "Delivered"}
+PAID = {"paid", "simulated_paid"}
+
+
+def label(status: str, fulfillment: str) -> str:
+    return (DELIVERY_LABELS if fulfillment == "delivery" else LABELS).get(status, status)
 
 
 def now() -> datetime:
@@ -58,11 +68,15 @@ def _inventory(path: str, json: dict | None = None) -> dict:
 def transition(db: Session, o: Order, new_status: str, note: str | None, actor: int | None) -> Order:
     allowed = TRANSITIONS.get(o.status, set())
     if new_status not in allowed:
-        raise HTTPException(409, f"Cannot move an order from {LABELS[o.status]} to {LABELS.get(new_status, new_status)}")
-    if new_status == "ready_for_pickup" and o.fulfillment_type != "pickup":
-        raise HTTPException(409, "This is a delivery order; use Out for Delivery")
+        raise HTTPException(409, f"Cannot move an order from {label(o.status, o.fulfillment_type)} to "
+                                 f"{label(new_status, o.fulfillment_type)}")
     if new_status == "out_for_delivery" and o.fulfillment_type != "delivery":
         raise HTTPException(409, "This is a pickup order; use Ready for Pickup")
+    if new_status == "completed" and o.status == "ready_for_pickup" and o.fulfillment_type == "delivery":
+        raise HTTPException(409, "Send the order out for delivery first")
+    if new_status == "completed" and o.payment and o.payment.method != "cash" and o.payment.status not in PAID:
+        # Never treat an e-wallet or bank payment as received until someone has verified it.
+        raise HTTPException(409, "Verify the customer's payment before completing this order")
     if new_status in ("rejected", "cancelled") and not note:
         note = "Rejected by store" if new_status == "rejected" else "Cancelled"
     try:
@@ -80,10 +94,10 @@ def transition(db: Session, o: Order, new_status: str, note: str | None, actor: 
     record_status(db, o, new_status, note, actor)
     if new_status == "completed":
         o.completed_at = now()
-        if o.payment and o.payment.status == "unpaid":
-            o.payment.status = "simulated_paid"
-    if new_status in ("cancelled", "rejected") and o.payment and o.payment.status == "simulated_paid":
-        o.payment.status = "refunded_simulated"
+        if o.payment and o.payment.method == "cash" and o.payment.status == "unpaid":
+            o.payment.status = "paid"  # cash collected on delivery or at pickup
+    if new_status in ("cancelled", "rejected") and o.payment:
+        o.payment.status = {"simulated_paid": "refunded_simulated", "paid": "refund_pending"}.get(o.payment.status, "void")
     db.flush()
     emit(db, "order.status_changed", order_event_payload(o), SERVICE)
     return o

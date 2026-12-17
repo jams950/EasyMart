@@ -4,14 +4,14 @@ import plugin from "tailwindcss/plugin";
 /*
  * Two themes from one set of class names (design tokens as CSS variables).
  *
- * Colour roles: deep navy #243B6B brand and headings · blue #4263EB primary buttons and links ·
- * teal #13B8A6 shopping actions (add to cart, checkout) · emerald #059669 success · purple #8B5CF6
- * processing · orange #FFB547 warnings and highlights · coral #F36B4A alerts.
- * Light (default): page #F1F5F9, cards #FFFFFF, text #243B6B, secondary #64748B, borders #E2E8F0.
- * Dark (<html class="dark">): page #101827, cards #1E293B, text #F8FAFC, secondary #CBD5E1, borders #334155.
+ * StockSync palette: deep navy #142B4A branding and navigation · vibrant cyan #16B8D4 primary buttons
+ * and highlights · warm amber #FFB547 promotions · fresh green #20A779 success and availability ·
+ * red only for errors, destructive actions and cancellations.
+ * Light (default): page #F5F7FA, cards #FFFFFF, text #1E293B, secondary #64748B, borders #E2E8F0.
+ * Cyan fills carry navy text (white on #16B8D4 is only 2.3:1); cyan text uses a deeper #0B7F94.
  *
  * Every colour below is a CSS variable holding "R G B", so Tailwind opacity modifiers (bg-red-50/40)
- * keep working. The dark values re-map each palette for a black background: light tints (50-300)
+ * keep working. The dark values re-map each palette for a dark background: light tints (50-300)
  * become dark tints, dark text shades (700-950) become light, and the fills (400-600) stay put.
  */
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
@@ -24,10 +24,10 @@ const v = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
 const scale = (name) => Object.fromEntries(SHADES.map((s) => [s, v(`${name}-${s}`)]));
 
 const darkGrey = { 50: "#263449", 100: "#2B3A52", 200: "#334155", 300: "#475569", 400: "#94A3B8", 500: "#CBD5E1", 600: "#D5DEE9", 700: "#E2E8F0", 800: "#F1F5F9", 900: "#F8FAFC", 950: "#FFFFFF" };
-const emeraldLight = { ...colors.emerald };
+const emeraldLight = { ...colors.emerald, 500: "#20A779", 600: "#16835D", 700: "#136F4F" };
 const emeraldDark = { 50: "#052E1F", 100: "#063D2A", 200: "#0B5A40", 300: "#047857", 400: "#34D399", 500: "#10B981", 600: "#059669", 700: "#34D399", 800: "#6EE7B7", 900: "#A7F3D0", 950: "#D1FAE5" };
-const navyLight = { 50: "#EEF2FA", 100: "#DCE4F3", 200: "#B9C8E6", 300: "#8FA5D2", 400: "#5F7BB5", 500: "#3F5C99", 600: "#314C84", 700: "#2A4377", 800: "#243B6B", 900: "#1A2B50", 950: "#111C36" };
-const navyDark = { 50: "#1C2A47", 100: "#22325A", 200: "#2C3F6E", 300: "#3A5089", 400: "#5F7BB5", 500: "#8FA5D2", 600: "#2A4377", 700: "#22385F", 800: "#1B2A4A", 900: "#15213B", 950: "#0B1224" };
+const navyLight = { 50: "#EDF2F8", 100: "#D6E0EE", 200: "#ADC1DC", 300: "#7F9CC4", 400: "#4F73A6", 500: "#2F5487", 600: "#22426F", 700: "#1A355B", 800: "#142B4A", 900: "#0E1F36", 950: "#081323" };
+const navyDark = { 50: "#13243C", 100: "#182C48", 200: "#203857", 300: "#2F4D73", 400: "#4F73A6", 500: "#7F9CC4", 600: "#22426F", 700: "#1A355B", 800: "#142B4A", 900: "#0E1F36", 950: "#081323" };
 
 function themeVars(dark) {
   const out = {};
@@ -37,18 +37,18 @@ function themeVars(dark) {
   put("emerald", dark ? emeraldDark : emeraldLight);
   put("navy", dark ? navyDark : navyLight);
   Object.assign(out, Object.fromEntries(Object.entries(dark ? {
-    navy: "#1B2A4A", "sky-soft": "#1C2A4A", surface: "#101827", card: "#1E293B", heading: "#F8FAFC", ink: "#F8FAFC",
-    primary: "#5C7CFA", "primary-hover": "#748FFC", "primary-fg": "#FFFFFF",
-    shop: "#14B8A6", "shop-hover": "#2DD4BF", "shop-fg": "#042F2E",
-    success: "#10B981", "success-hover": "#34D399", "success-fg": "#022C22",
-    brand: "#13B8A6", purple: "#A78BFA", orange: "#FFB547", coral: "#F87C5F",
+    navy: "#142B4A", "sky-soft": "#13293F", surface: "#0E1A2B", card: "#16263C", heading: "#F8FAFC", ink: "#E2E8F0",
+    primary: "#22C3DE", "primary-hover": "#4DD2E8", "primary-fg": "#06222B", "primary-text": "#5ED3E8",
+    shop: "#22C3DE", "shop-hover": "#4DD2E8", "shop-fg": "#06222B", "shop-text": "#5ED3E8",
+    success: "#2BC28E", "success-hover": "#4FD3A5", "success-fg": "#03251A",
+    brand: "#22C3DE", purple: "#A78BFA", orange: "#FFB547", coral: "#F87C5F",
   } : {
-    navy: "#243B6B", "sky-soft": "#EAF0FF", surface: "#F1F5F9", card: "#FFFFFF", heading: "#243B6B", ink: "#243B6B",
-    primary: "#4263EB", "primary-hover": "#3451D1", "primary-fg": "#FFFFFF",
-    // Teal for shopping actions. Filled buttons use a deeper teal so white text stays readable.
-    shop: "#0D9488", "shop-hover": "#0F766E", "shop-fg": "#FFFFFF",
-    success: "#059669", "success-hover": "#047857", "success-fg": "#FFFFFF",
-    brand: "#13B8A6", purple: "#8B5CF6", orange: "#FFB547", coral: "#F36B4A",
+    navy: "#142B4A", "sky-soft": "#E6F8FB", surface: "#F5F7FA", card: "#FFFFFF", heading: "#1E293B", ink: "#1E293B",
+    // Vibrant cyan for primary buttons and highlights, with navy text for contrast.
+    primary: "#16B8D4", "primary-hover": "#12A5BF", "primary-fg": "#142B4A", "primary-text": "#0B7F94",
+    shop: "#16B8D4", "shop-hover": "#12A5BF", "shop-fg": "#142B4A", "shop-text": "#0B7F94",
+    success: "#16835D", "success-hover": "#136F4F", "success-fg": "#FFFFFF",
+    brand: "#16B8D4", purple: "#8B5CF6", orange: "#FFB547", coral: "#F36B4A",
   }).map(([k, hex]) => [`--c-${k}`, rgb(hex)])));
   return out;
 }
@@ -75,6 +75,11 @@ export default {
         purple: { ...scale("purple"), brand: v("purple") },
         orange: { ...scale("orange"), brand: v("orange") },
         coral: v("coral"),
+      },
+      // Text on white needs a deeper cyan than the button fill.
+      textColor: {
+        primary: { DEFAULT: v("primary-text"), hover: v("primary-text"), fg: v("primary-fg") },
+        shop: { DEFAULT: v("shop-text"), hover: v("shop-text"), fg: v("shop-fg") },
       },
       ringOffsetColor: { DEFAULT: v("surface") },
       fontFamily: {

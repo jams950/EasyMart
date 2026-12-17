@@ -82,7 +82,7 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
           <NotificationBell allHref={`${base}/notifications`} />
           <DM.Root>
             <DM.Trigger className="flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-slate-100">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-navy text-xs font-bold text-white">{initials(me!.user.full_name)}</span>
+              {me!.user.avatar_url ? <img src={me!.user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="grid h-8 w-8 place-items-center rounded-full bg-navy text-xs font-bold text-white">{initials(me!.user.full_name)}</span>}
               <span className="hidden text-left sm:block"><span className="block text-sm font-medium leading-tight text-heading">{me!.user.full_name}</span><span className="block text-[11px] leading-tight text-slate-500">{roleLabel}</span></span>
             </DM.Trigger>
             <DM.Portal>

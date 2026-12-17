@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String,
                         Text, UniqueConstraint)
+from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -25,6 +26,7 @@ class User(TimestampMixin, Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    avatar_url: Mapped[str | None] = mapped_column(String(500))
 
 
 class Customer(TimestampMixin, Base):
@@ -55,6 +57,8 @@ class Business(TimestampMixin, Base):
     status_reason: Mapped[str | None] = mapped_column(Text)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_benchmark: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Invented demo business (seed script): never shown on the public marketplace.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     owner: Mapped[User] = relationship(lazy="joined")
     stores: Mapped[list["Store"]] = relationship(back_populates="business", lazy="selectin")
@@ -74,8 +78,32 @@ class Store(TimestampMixin, Base):
     offers_delivery: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     offers_pickup: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
+    cover_url: Mapped[str | None] = mapped_column(String(500))  # the admin-approved cover photo only
+    barangay: Mapped[str | None] = mapped_column(String(80))
+    street: Mapped[str | None] = mapped_column(String(200))  # purok / street
+    # pending | approved | rejected: a store is public only once an admin has checked it.
+    review_status: Mapped[str] = mapped_column(String(20), default="approved", nullable=False)
+    review_note: Mapped[str | None] = mapped_column(Text)
 
     business: Mapped[Business] = relationship(back_populates="stores")
+    photos: Mapped[list["StorePhoto"]] = relationship(lazy="selectin", order_by="StorePhoto.id",
+                                                      cascade="all, delete-orphan")
+
+
+class StorePhoto(Base):
+    """A photo of the physical store, shown publicly only after an admin approves it."""
+    __tablename__ = "store_photos"
+    __table_args__ = S
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("identity.stores.id", ondelete="CASCADE"), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # profile | cover | interior | other
+    url: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)  # pending | approved | rejected
+    review_note: Mapped[str | None] = mapped_column(Text)
+    uploaded_by: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Employee(TimestampMixin, Base):
@@ -152,3 +180,21 @@ class ContactMessage(Base):
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CustomerAddress(TimestampMixin, Base):
+    """A saved delivery address. A customer may keep several; one is the default."""
+
+    __tablename__ = "customer_addresses"
+    __table_args__ = S
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("identity.users.id", ondelete="CASCADE"), index=True, nullable=False)
+    label: Mapped[str] = mapped_column(String(40), default="Home", nullable=False)
+    recipient_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    phone: Mapped[str] = mapped_column(String(40), nullable=False)
+    municipality: Mapped[str] = mapped_column(String(80), nullable=False)
+    barangay: Mapped[str] = mapped_column(String(100), nullable=False)
+    street: Mapped[str] = mapped_column(String(200), nullable=False)
+    landmark: Mapped[str | None] = mapped_column(String(200))
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

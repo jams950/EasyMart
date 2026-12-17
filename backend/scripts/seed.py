@@ -221,7 +221,8 @@ def main() -> None:
                   status="active")
         db.add(ou)
         db.flush()
-        biz = Business(owner_user_id=ou.id, name=bname, category=bcat, description=desc, email=f"hello@{dom}.ph",
+        # These businesses are invented for demos: is_demo keeps them off the public marketplace.
+        biz = Business(owner_user_id=ou.id, name=bname, category=bcat, description=desc, email=f"hello@{dom}.ph", is_demo=True,
                        contact_number=ou.phone, status=status, created_at=created,
                        reviewed_at=created + timedelta(days=1) if status != "pending" else None,
                        status_reason={"rejected": "Could not verify business permit. Please resubmit with a valid DTI registration.",
@@ -256,7 +257,7 @@ def main() -> None:
             db.add(StoreDirectory(store_id=s.id, business_id=biz.id, business_name=bname, business_category=bcat,
                                   name=s.name, address=s.address, city=s.city, business_status=status,
                                   store_status="active", offers_delivery=s.offers_delivery,
-                                  offers_pickup=s.offers_pickup, synced_at=NOW))
+                                  offers_pickup=s.offers_pickup, is_demo=True, synced_at=NOW))
             all_stores.append((s, biz))
         if plan_code in ("growth", "pro") and status == "approved":
             for k, s in enumerate(stores):

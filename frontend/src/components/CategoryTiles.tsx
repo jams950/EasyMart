@@ -5,7 +5,7 @@ import { cn, formatNumber } from "@/utils/format";
 import { categoryStyle } from "./ProductImage";
 import { Skeleton } from "./ui/misc";
 
-export interface CategorySummary { id: number; name: string; slug: string; listing_count: number }
+export interface CategorySummary { id: number; name: string; slug: string; description?: string | null; listing_count: number }
 
 export const useCategorySummary = () =>
   useQuery({ queryKey: ["cat-summary"], queryFn: () => get<CategorySummary[]>(catalog("/categories/summary")), staleTime: 5 * 60_000 });

@@ -8,7 +8,7 @@ import { cn } from "@/utils/format";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
-  { to: "/", label: "Home", end: true }, { to: "/stores", label: "Explore Stores" }, { to: "/products", label: "Products" },
+  { to: "/", label: "Home", end: true }, { to: "/shop", label: "Shop" }, { to: "/stores", label: "Explore Stores" }, { to: "/products", label: "Products" },
   { to: "/how-it-works", label: "How It Works" }, { to: "/pricing", label: "Pricing" },
 ];
 
@@ -33,7 +33,7 @@ export function PublicLayout() {
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn(
                 "relative rounded-lg px-3 py-2 text-sm font-medium transition after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:rounded-full after:transition",
-                isActive ? "text-heading after:bg-emerald-500" : "text-slate-500 after:bg-transparent hover:bg-slate-50 hover:text-heading")}>{n.label}</NavLink>
+                isActive ? "text-heading after:bg-primary" : "text-slate-500 after:bg-transparent hover:bg-slate-50 hover:text-heading")}>{n.label}</NavLink>
             ))}
           </nav>
           <div className="hidden items-center gap-2 lg:flex">
@@ -49,7 +49,7 @@ export function PublicLayout() {
         {open && (
           <div className="border-t border-slate-100 bg-card lg:hidden">
             <div className="container-page flex flex-col gap-1 py-3">
-              {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} className={({ isActive }) => cn("rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-50", isActive ? "bg-emerald-50 text-emerald-800" : "text-slate-700")}>{n.label}</NavLink>)}
+              {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} className={({ isActive }) => cn("rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-50", isActive ? "bg-sky-soft text-primary" : "text-slate-700")}>{n.label}</NavLink>)}
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {me ? <Button asChild className="col-span-2"><Link to={homeFor(me.user.role)}>Dashboard</Link></Button> : (<>
                   <Button variant="outline" asChild><Link to="/login">Login</Link></Button>

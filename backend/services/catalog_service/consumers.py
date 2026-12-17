@@ -25,6 +25,11 @@ def handle(event: dict) -> str:
             values = {k: p[k] for k in ("store_id", "business_id", "business_name", "business_category", "name",
                                         "address", "city", "logo_url", "business_status", "store_status",
                                         "offers_delivery", "offers_pickup", "is_benchmark")}
+            values["cover_url"] = p.get("cover_url")
+            values["is_demo"] = bool(p.get("is_demo", False))
+            values["barangay"] = p.get("barangay")
+            values["photo_url"] = p.get("photo_url")
+            values["review_status"] = p.get("review_status", "approved")
             values["synced_at"] = datetime.now(timezone.utc)
             stmt = insert(StoreDirectory).values(**values)
             db.execute(stmt.on_conflict_do_update(index_elements=["store_id"],
@@ -32,6 +37,14 @@ def handle(event: dict) -> str:
         elif et == "business.status_changed":
             db.execute(update(StoreDirectory).where(StoreDirectory.business_id == p["business_id"])
                        .values(business_status=p["status"], synced_at=datetime.now(timezone.utc)))
+        elif et == "order.status_changed" and p["status"] == "completed":
+            # Real sales counter for "sold" badges and best-seller lists.
+            for i in p["items"]:
+                db.execute(update(StoreProduct).where(StoreProduct.id == i["store_product_id"])
+                           .values(sold_count=StoreProduct.sold_count + i["quantity"]))
+        elif et == "review.changed":
+            db.execute(update(StoreProduct).where(StoreProduct.id == p["store_product_id"])
+                       .values(rating_avg=p["rating_avg"], rating_count=p["rating_count"]))
         elif et == "inventory.updated":
             # Only apply if newer than what we have (events may arrive out of order).
             ts = datetime.fromisoformat(p["updated_at"])

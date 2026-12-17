@@ -41,6 +41,46 @@ def build_principal(db: Session, user: User) -> tuple[Principal, dict]:
     return p, extra
 
 
+# ---------------------------------------------------------------- Biliran locations and store visibility
+DEFAULT_LOCATIONS = {"province": "Biliran",
+                     "municipalities": ["Naval", "Biliran", "Cabucgayan", "Caibiran", "Almeria", "Kawayan", "Culaba",
+                                        "Maripipi"]}
+
+
+def served_locations(db: Session) -> dict:
+    from shared.platform_models import PlatformSetting
+    row = db.get(PlatformSetting, "locations")
+    return {**DEFAULT_LOCATIONS, **(row.value if row else {})}
+
+
+def check_municipality(db: Session, city: str | None) -> str | None:
+    """Stores must be physically located in one of the municipalities StockSync serves (Biliran Province)."""
+    if city is None:
+        return None
+    towns = served_locations(db)["municipalities"]
+    match = next((t for t in towns if t.lower() == city.strip().lower()), None)
+    if not match:
+        raise HTTPException(422, f"StockSync only lists stores located in {served_locations(db)['province']} "
+                                 f"Province: {', '.join(towns)}.")
+    return match
+
+
+def public_store_conditions() -> list:
+    """A store is on the public marketplace only when its business is approved, it is a real business (not a
+    benchmark or invented demo record), the store is open and an admin has verified the store's details."""
+    return [Business.status == "approved", Business.is_benchmark.is_(False), Business.is_demo.is_(False),
+            Store.status == "active", Store.review_status == "approved"]
+
+
+PHOTO_PRIORITY = {"profile": 0, "interior": 1, "other": 2, "cover": 3}
+
+
+def store_photo_url(store: Store) -> str | None:
+    """The store's main public photo: an admin-approved photo of the actual establishment."""
+    ok = sorted((p for p in store.photos if p.status == "approved"), key=lambda p: (PHOTO_PRIORITY.get(p.kind, 9), -p.id))
+    return ok[0].url if ok else None
+
+
 def emit_store_upserted(db: Session, store: Store, business: Business) -> None:
     emit(
         db,
@@ -59,6 +99,11 @@ def emit_store_upserted(db: Session, store: Store, business: Business) -> None:
             "offers_delivery": store.offers_delivery,
             "offers_pickup": store.offers_pickup,
             "is_benchmark": business.is_benchmark,
+            "cover_url": store.cover_url,
+            "is_demo": business.is_demo,
+            "barangay": store.barangay,
+            "review_status": store.review_status,
+            "photo_url": store_photo_url(store),
         },
         SERVICE,
     )

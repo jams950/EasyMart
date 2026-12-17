@@ -9,6 +9,7 @@ export interface User {
   status: string;
   created_at: string;
   last_login_at?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface Me {
@@ -23,9 +24,20 @@ export interface Me {
 
 export interface Category { id: number; name: string; slug: string; icon: string | null; description: string | null }
 
-export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
+export type StockStatus = "in_stock" | "low_stock" | "out_of_stock" | "unavailable";
+export type ReviewStatus = "pending" | "approved" | "rejected" | "changes_requested";
 
-export interface SearchHit {
+/** Discount, real sales and verified-rating fields carried by every product card. */
+export interface Commerce {
+  compare_at_price?: number | null;
+  discount_pct?: number | null;
+  sold_count?: number;
+  rating_avg?: number | null;
+  rating_count?: number;
+  video_url?: string | null;
+}
+
+export interface SearchHit extends Commerce {
   listing_id: number;
   product_id: number;
   store_id: number;
@@ -64,7 +76,7 @@ export interface SearchMeta {
 
 export interface SearchResponse { items: SearchHit[]; total: number; page: number; page_size: number; search: SearchMeta }
 
-export interface Listing {
+export interface Listing extends Commerce {
   listing_id: number;
   product_id: number;
   store_id: number;
@@ -79,7 +91,7 @@ export interface Listing {
   price: number;
   sku: string;
   image_url: string | null;
-  status: "active" | "archived";
+  status: "active" | "archived" | "unavailable";
   store_name: string;
   city: string;
   address: string;
@@ -89,6 +101,14 @@ export interface Listing {
   inventory_updated_at: string | null;
   updated_at: string;
   created_at: string;
+  images?: { id: number; url: string }[];
+  variant?: string | null;
+  review_status?: ReviewStatus;
+  review_note?: string | null;
+  reviewed_at?: string | null;
+  photo_source?: "seller" | "library" | "none";
+  store_photo_url?: string | null;
+  barangay?: string | null;
 }
 
 export interface Store {
@@ -107,6 +127,24 @@ export interface Store {
   business_category?: string;
   business_description?: string | null;
   logo_url?: string | null;
+  cover_url?: string | null;
+  barangay?: string | null;
+  street?: string | null;
+  review_status?: "pending" | "approved" | "rejected";
+  review_note?: string | null;
+  photo_url?: string | null;
+  photos?: StorePhoto[];
+  owner_name?: string | null;
+}
+
+export interface StorePhoto {
+  id: number;
+  store_id: number;
+  kind: "profile" | "cover" | "interior" | "other";
+  url: string;
+  status: "pending" | "approved" | "rejected";
+  review_note: string | null;
+  created_at: string;
 }
 
 export interface CartItem {
@@ -146,7 +184,9 @@ export interface Order {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
-  payment: { method: string; status: string } | null;
+  payment: { method: string; status: string; reference?: string | null } | null;
+  can_cancel?: boolean;
+  can_confirm_received?: boolean;
   delivery_address?: string | null;
   notes?: string | null;
   items?: { id: number; store_product_id: number; product_name: string; sku: string; unit_price: number; quantity: number; line_total: number; image_url?: string | null }[];
@@ -184,3 +224,74 @@ export interface Plan {
 }
 
 export interface Paged<T> { items: T[]; total: number; page: number; page_size: number }
+
+export interface Review {
+  id: number;
+  order_item_id: number;
+  store_product_id: number;
+  store_id: number;
+  rating: number;
+  comment: string | null;
+  seller_reply: string | null;
+  customer_name: string;
+  created_at: string;
+  updated_at: string;
+  product_name?: string;
+  store_name?: string;
+  order_id?: number;
+}
+export interface ReviewSummary { count: number; average: number | null; distribution: Record<string, number> }
+
+export interface StoreCardData {
+  store_id: number;
+  name: string;
+  business_name: string;
+  category: string;
+  city: string;
+  address: string;
+  logo_url: string | null;
+  cover_url?: string | null;
+  photo_url?: string | null;
+  barangay?: string | null;
+  listing_count: number;
+  sold_count?: number;
+  followers?: number;
+  offers_delivery: boolean;
+  offers_pickup: boolean;
+}
+
+export interface HomeSections {
+  flash_deals: Listing[];
+  best_sellers: Listing[];
+  new_arrivals: Listing[];
+  top_rated: Listing[];
+  popular: Listing[];
+  videos: Listing[];
+  featured_stores: StoreCardData[];
+}
+
+export interface Banner {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  image_url: string | null;
+  link_url: string | null;
+  cta_label: string | null;
+  tone: "navy" | "cyan" | "amber" | "green" | "coral";
+  position: number;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+export interface Address {
+  id: number;
+  label: string;
+  recipient_name: string;
+  phone: string;
+  municipality: string;
+  barangay: string;
+  street: string;
+  landmark: string | null;
+  is_default: boolean;
+}

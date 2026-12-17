@@ -46,7 +46,10 @@ UPDATE catalog.store_products sp
   FROM catalog.products p
   JOIN photo_map m ON p.name = m.name AND coalesce(p.brand, '') = m.brand
  WHERE sp.product_id = p.id
-   AND sp.image_url IS NULL;
+   AND sp.image_url IS NULL
+   -- Only the invented demo stores get bundled photos. A real seller's listing never receives a photo it
+   -- did not upload: it shows "Photo pending" until the store photographs the actual item.
+   AND sp.store_id IN (SELECT store_id FROM catalog.store_directory WHERE is_demo);
 
 -- Report: listings per product that now show each photo.
 SELECT p.name, coalesce(p.brand, '') AS brand, sp.image_url, count(*) AS listings

@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
+import { imageForm } from "@/utils/image";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowRight, Building2, CheckCircle2, Circle, Search, ShieldCheck, ShoppingBag, Store, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/form";
+import { useLocations } from "@/components/shop";
 import { cn } from "@/utils/format";
 import { Logo } from "@/components/ui/logo";
 import { homeFor, roleForPath, useAuth } from "@/contexts/AuthContext";
@@ -200,8 +202,10 @@ export function RegisterBusiness() {
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const { data: plans } = usePlans();
-  const [f, setF] = useState({ business_name: "", business_category: "Grocery", owner_name: "", email: "", contact_number: "", store_address: "", city: "", description: "", supporting_info: "", plan_code: sp.get("plan") ?? "basic", password: "" });
+  const [f, setF] = useState({ business_name: "", business_category: "Grocery", owner_name: "", email: "", contact_number: "", store_address: "", city: "", barangay: "", street: "", opening_hours: "8:00 AM - 8:00 PM", description: "", supporting_info: "", plan_code: sp.get("plan") ?? "basic", password: "" });
   const [logo, setLogo] = useState<File | null>(null);
+  const [storePhoto, setStorePhoto] = useState<File | null>(null);
+  const { data: loc } = useLocations();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
@@ -211,6 +215,13 @@ export function RegisterBusiness() {
     try {
       const me = (await api.post<Me>(identity("/auth/register/business"), { ...f, description: f.description || null, supporting_info: f.supporting_info || null })).data;
       if (logo) { const fd = new FormData(); fd.append("file", logo); await api.post(identity("/business/logo"), fd).catch(() => toast.error("Logo upload failed. You can add it later in Business Settings.")); }
+      if (storePhoto) {
+        try {
+          const stores = (await api.get<{ id: number }[]>(identity("/business/stores"))).data;
+          const fd = await imageForm(storePhoto);
+          if (stores[0]) await api.post(identity(`/business/stores/${stores[0].id}/photos?kind=profile`), fd);
+        } catch { toast.error("Store photo upload failed. You can add it later in Store Profile."); }
+      }
       setMe(me); setDone(true);
     } catch (ex) { setErr(errorMessage(ex)); } finally { setBusy(false); }
   };
@@ -230,16 +241,24 @@ export function RegisterBusiness() {
             <Field label="Business name" htmlFor="bn"><Input id="bn" required minLength={2} value={f.business_name} onChange={set("business_name")} /></Field>
             <Field label="Business category" htmlFor="bc"><Select id="bc" value={f.business_category} onChange={set("business_category")}>{CATS.map((c) => <option key={c}>{c}</option>)}</Select></Field>
           </div>
-          <Field label="Store address" htmlFor="sa"><Input id="sa" required minLength={5} value={f.store_address} onChange={set("store_address")} placeholder="Street, barangay" /></Field>
+          <p className="rounded-lg bg-sky-soft p-3 text-sm text-slate-700">StockSync lists only businesses physically located in Biliran Province. An administrator verifies your address and store photos before your store is shown to customers.</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Municipality" htmlFor="ci"><Select id="ci" required value={f.city} onChange={set("city")}><option value="">Choose…</option>{loc?.municipalities.map((m) => <option key={m.name}>{m.name}</option>)}</Select></Field>
+            <Field label="Barangay" htmlFor="brgy"><Input id="brgy" required minLength={2} value={f.barangay} onChange={set("barangay")} placeholder="e.g. Caraycaray" /></Field>
+            <Field label="Purok / street" htmlFor="st"><Input id="st" required minLength={2} value={f.street} onChange={set("street")} placeholder="e.g. Purok 3" /></Field>
+          </div>
+          <Field label="Complete business address" htmlFor="sa" hint="Include a landmark, e.g. beside the public market"><Input id="sa" required minLength={5} value={f.store_address} onChange={set("store_address")} /></Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="City" htmlFor="ci"><Input id="ci" required value={f.city} onChange={set("city")} /></Field>
             <Field label="Contact number" htmlFor="cn"><Input id="cn" required value={f.contact_number} onChange={set("contact_number")} /></Field>
+            <Field label="Operating hours" htmlFor="oh"><Input id="oh" required minLength={3} value={f.opening_hours} onChange={set("opening_hours")} placeholder="Mon–Sat 7 AM – 8 PM" /></Field>
           </div>
           <Field label="Business description" htmlFor="bd"><Textarea id="bd" rows={3} value={f.description} onChange={set("description")} placeholder="What do you sell? What makes your store special?" /></Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Business logo (optional)" htmlFor="lg" hint="PNG, JPG or WebP up to 2 MB"><Input id="lg" type="file" accept="image/png,image/jpeg,image/webp" className="py-1.5" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></Field>
             <Field label="Supporting information (optional)" htmlFor="si" hint="e.g. DTI / BIR registration number"><Input id="si" value={f.supporting_info} onChange={set("supporting_info")} /></Field>
           </div>
+          <Field label="Photo of your actual store" htmlFor="sp" hint="Storefront with signage, taken at your location. Not from the internet. You can add more photos later.">
+            <Input id="sp" type="file" accept="image/png,image/jpeg,image/webp" className="py-1.5" onChange={(e) => setStorePhoto(e.target.files?.[0] ?? null)} /></Field>
         </section>
         <section className="space-y-4 border-t border-slate-100 pt-6">
           <p className="text-sm font-semibold text-heading">Owner account</p>

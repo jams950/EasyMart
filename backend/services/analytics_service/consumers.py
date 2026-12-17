@@ -21,7 +21,7 @@ _redis = None
 
 STATUS_TEXT = {
     "confirmed": "was confirmed by the store", "preparing": "is being prepared",
-    "ready_for_pickup": "is ready for pickup", "out_for_delivery": "is out for delivery",
+    "ready_for_pickup": "is ready", "out_for_delivery": "is out for delivery",
     "completed": "is completed. Thank you for shopping local!", "cancelled": "was cancelled",
     "rejected": "was rejected",
 }
@@ -112,6 +112,65 @@ def handle(event: dict) -> str:
                 _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="order_cancelled",
                         title=f"Order {p['order_number']} cancelled", body=p.get("status_reason") or "Order cancelled",
                         link=f"/business/orders/{p['order_id']}")
+        elif et == "payment.submitted":
+            _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="payment",
+                    title=f"Payment to verify: {p['order_number']}",
+                    body=f"The customer sent a payment reference for ₱{Decimal(p['total']):,.2f}. Check it against your account.",
+                    link=f"/business/orders/{p['order_id']}")
+            _notify(db, pending, kind="admin_payment", title=f"Payment verification requested: {p['order_number']}",
+                    body=f"{p['store_name']} · ₱{Decimal(p['total']):,.2f}", link=f"/admin/orders/{p['order_id']}")
+        elif et == "payment.reviewed":
+            ok = p["payment_status"] == "paid"
+            _notify(db, pending, user_id=p["customer_user_id"], kind="payment",
+                    title=f"Payment {'verified' if ok else 'not verified'}: {p['order_number']}",
+                    body=f"{p['store_name']} confirmed your payment." if ok else
+                    f"{p['store_name']} could not find your payment. {p.get('note') or ''} Please check your reference number.",
+                    link=f"/app/orders/{p['order_id']}")
+        elif et == "review.created":
+            _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="review",
+                    title=f"New {p['rating']}★ review", body=f"A customer rated {p['product_name']}.", link="/business/reviews")
+        elif et == "review.replied":
+            _notify(db, pending, user_id=p["customer_user_id"], kind="review",
+                    title=f"{p['store_name']} replied to your review", body="See what the store said.", link="/app/reviews")
+        elif et == "user.registered":
+            _notify(db, pending, kind="admin_user", title="New customer registered", body=p.get("name") or "",
+                    link="/admin/customers")
+        elif et == "business.registered":
+            _notify(db, pending, kind="admin_application", title=f"New seller application: {p['name']}",
+                    body=f"{p.get('category', '')} · {p.get('city', '')}. Review it in Applications.",
+                    link="/admin/applications")
+        elif et == "contact.received":
+            _notify(db, pending, kind="admin_message", title=f"New message: {p.get('subject') or 'Contact form'}",
+                    body=f"From {p.get('name')}", link="/admin/settings")
+        elif et == "listing.submitted":
+            _notify(db, pending, kind="admin_listing", title=f"Product to verify: {p['name']}",
+                    body=f"{p['store_name']} · {p.get('reason', 'new product')}. Check the photo, brand and variant.",
+                    link="/admin/verification?tab=products")
+        elif et == "listing.reviewed":
+            msgs = {"approved": (f"Product approved: {p['name']}", "It is now visible to shoppers."),
+                    "rejected": (f"Product not approved: {p['name']}", p.get("note") or "See the admin's feedback."),
+                    "changes_requested": (f"New photo needed: {p['name']}", p.get("note") or "Upload a photo of the actual product.")}
+            t, b = msgs.get(p["status"], (f"Product review: {p['name']}", p.get("note") or ""))
+            _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="listing_review",
+                    title=t, body=b, link="/business/products?review=attention" if p["status"] != "approved" else "/business/products")
+        elif et == "store_photo.submitted":
+            _notify(db, pending, kind="admin_store_photo", title=f"Store photo to verify: {p['store_name']}",
+                    body=f"New {p['kind']} photo. Check that it shows this store.", link="/admin/verification?tab=stores")
+        elif et == "store_photo.reviewed":
+            ok = p["status"] == "approved"
+            _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="store_photo_review",
+                    title=f"Store photo {'approved' if ok else 'not accepted'}: {p['store_name']}",
+                    body="It now appears on your store page." if ok else (p.get("note") or "Upload a photo of your actual store."),
+                    link="/business/stores")
+        elif et == "store.reviewed":
+            ok = p["status"] == "approved"
+            _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="store_review",
+                    title=f"Store {'verified' if ok else 'needs changes'}: {p['store_name']}",
+                    body="Your store is now listed on StockSync." if ok else (p.get("note") or "Check your store details."),
+                    link="/business/stores")
+        elif et == "photo.reported":
+            _notify(db, pending, kind="admin_photo_report", title=f"Photo reported: {p['name']}",
+                    body=f"{p['store_name']} · {p['reason'].replace('_', ' ')}", link="/admin/verification?tab=images")
         elif et == "inventory.low_stock":
             _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="low_stock",
                     title=f"Low stock: {p['product_name']}",

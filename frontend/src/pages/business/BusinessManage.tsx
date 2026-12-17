@@ -1,23 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { imageForm } from "@/utils/image";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, BarChart3, Boxes, ClipboardList, Cpu, Lock, MapPin, Package, Plus, ShoppingBag, Store as StoreIcon, Users, Wallet } from "lucide-react";
+import { AlertTriangle, BarChart3, Boxes, Camera, ClipboardList, Clock, Cpu, Lock, MapPin, Package, Plus, ShieldCheck, ShoppingBag, Upload, Users, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { analytics, api, errorMessage, get, identity, inventory, orders, patch, post } from "@/services/api";
-import type { InventoryItem, Order, Paged, Plan, Store } from "@/types";
+import { analytics, api, del, errorMessage, get, identity, inventory, orders, patch, post } from "@/services/api";
+import type { InventoryItem, Order, Paged, Plan, Store, StorePhoto as StorePhotoT } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActiveStore, useStores } from "@/hooks/useActiveStore";
 import { Button } from "@/components/ui/button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
-import { Dialog } from "@/components/ui/dialog";
+import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, PageHeader, Skeleton, StatCard, Table, TableSkeleton, Td } from "@/components/ui/misc";
 import { PlanGrid } from "@/pages/public/Pricing";
-import { AccessibilitySettings, PasswordForm, ProfileForm } from "@/pages/shared";
-import { formatDate, formatNumber, formatPeso, pctChange, titleCase } from "@/utils/format";
+import { AccessibilitySettings, AvatarCard, PasswordForm, ProfileForm } from "@/pages/shared";
+import { cn, formatDate, formatNumber, formatPeso, pctChange, titleCase } from "@/utils/format";
 import { OrdersTable, RevenueChart } from "./BusinessCore";
+import { StorePhoto as StorePhotoBox, useLocations } from "@/components/shop";
 
 const PIE = ["#10B981", "#64748B", "#3B82F6", "#F59E0B", "#94A3B8", "#EF4444", "#8B5CF6", "#06B6D4"];
 
@@ -197,45 +199,162 @@ export function SubscriptionPage() {
   );
 }
 
+const PHOTO_KINDS: { value: StorePhotoT["kind"]; label: string; hint: string }[] = [
+  { value: "profile", label: "Storefront", hint: "The outside of your store with its signage, as customers see it from the street" },
+  { value: "cover", label: "Cover photo", hint: "A wide photo of your store for the top of your store page" },
+  { value: "interior", label: "Inside the store", hint: "Your shelves, counter or aisles" },
+  { value: "other", label: "Other store photo", hint: "Another photo of your actual store" },
+];
+const KIND_LABEL = Object.fromEntries(PHOTO_KINDS.map((k) => [k.value, k.label]));
+
+/** Photos of the physical store. Each one is checked by an admin before customers see it. */
+function StorePhotosManager({ store, canEdit }: { store: Store; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const key = ["store-photos", store.id];
+  const { data: photos, isLoading } = useQuery({ queryKey: key, queryFn: () => get<StorePhotoT[]>(identity(`/business/stores/${store.id}/photos`)) });
+  const [kind, setKind] = useState<StorePhotoT["kind"]>("profile");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [removing, setRemoving] = useState<StorePhotoT | null>(null);
+  useEffect(() => { if (!file) { setPreview(null); return; } const u = URL.createObjectURL(file); setPreview(u); return () => URL.revokeObjectURL(u); }, [file]);
+  const refresh = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ["my-stores"] }); };
+  const up = useMutation({
+    mutationFn: async () => api.post(identity(`/business/stores/${store.id}/photos?kind=${kind}`), await imageForm(file!)),
+    onSuccess: () => { refresh(); setFile(null); setConfirm(false); toast.success("Photo sent for verification. It appears on your store page once approved."); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const rm = useMutation({
+    mutationFn: (id: number) => del(identity(`/business/stores/${store.id}/photos/${id}`)),
+    onSuccess: () => { refresh(); setRemoving(null); toast.success("Photo removed"); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const approved = photos?.filter((p) => p.status === "approved").length ?? 0;
+  return (
+    <div className="mt-4 border-t border-slate-100 pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-heading"><Camera className="h-4 w-4 text-primary" />Store photos</p>
+        {!isLoading && !approved && <Badge tone="amber">No verified photo yet</Badge>}
+      </div>
+      {isLoading ? <Skeleton className="mt-3 h-20 rounded-lg" /> : photos?.length ? (
+        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {photos.map((p) => (
+            <li key={p.id} className="overflow-hidden rounded-lg border border-slate-200">
+              <a href={p.url} target="_blank" rel="noreferrer" className="block h-24"><img src={p.url} alt={`${KIND_LABEL[p.kind]} photo`} className="h-full w-full object-cover" /></a>
+              <div className="space-y-1 p-2 text-xs">
+                <div className="flex items-center justify-between gap-1"><span className="font-medium text-heading">{KIND_LABEL[p.kind]}</span>
+                  <Badge tone={p.status === "approved" ? "green" : p.status === "rejected" ? "red" : "amber"}>{p.status === "approved" ? "Verified" : p.status === "rejected" ? "Not accepted" : "Checking"}</Badge></div>
+                {p.review_note && <p className="text-red-700">{p.review_note}</p>}
+                {canEdit && <button type="button" className="font-medium text-slate-500 hover:text-red-600" onClick={() => setRemoving(p)}>Remove</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-sm text-slate-500">No photos yet. Customers see a "photo pending" placeholder until a photo of your store is verified.</p>}
+      {canEdit && (
+        <div className="mt-4 rounded-lg bg-slate-50 p-3">
+          <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+            <Select aria-label="Photo type" value={kind} onChange={(e) => setKind(e.target.value as StorePhotoT["kind"])}>
+              {PHOTO_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+            </Select>
+            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a store photo" className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:shadow-sm"
+              onChange={(e) => { setFile(e.target.files?.[0] ?? null); setConfirm(false); }} />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500">{PHOTO_KINDS.find((k) => k.value === kind)?.hint}. JPG, PNG or WebP up to 2 MB.</p>
+          {preview && (
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <img src={preview} alt="Preview of the photo to upload" className="h-28 w-44 rounded-lg object-cover ring-1 ring-slate-200" />
+              <div className="flex-1 space-y-2">
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-cyan-600" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+                  This is a real, current photo of {store.name}, taken at our location. It is not from the internet or of another business.</label>
+                <Button size="sm" loading={up.isPending} disabled={!confirm} onClick={() => up.mutate()}><Upload />Send for verification</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Remove this photo?" description={removing?.status === "approved" ? "Customers will no longer see it on your store page." : "It will be withdrawn from verification."}
+        confirmLabel="Remove" destructive loading={rm.isPending} onConfirm={() => removing && rm.mutate(removing.id)} />
+    </div>
+  );
+}
+
+function StoreReviewNotice({ s }: { s: Store }) {
+  if (!s.review_status || s.review_status === "approved") return null;
+  const pending = s.review_status === "pending";
+  return (
+    <div className={cn("mt-3 flex gap-2 rounded-lg p-3 text-sm", pending ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800")}>
+      {pending ? <Clock className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
+      <p>{pending ? "Waiting for StockSync to verify this store's details and location. It is hidden from customers until then."
+        : <>Store details not accepted: {s.review_note ?? "please check your details"}. Edit the store to correct them; it is checked again automatically.</>}</p>
+    </div>
+  );
+}
+
 export function StoreProfilePage() {
   const qc = useQueryClient();
   const { me, refresh } = useAuth();
   const { data: stores, isLoading } = useStores();
   const [editing, setEditing] = useState<Store | "new" | null>(null);
   const [f, setF] = useState<Record<string, string | boolean>>({});
-  const open = (s: Store | "new") => { setEditing(s); setF(s === "new" ? { name: "", address: "", city: "", phone: "", opening_hours: "8:00 AM - 8:00 PM", offers_delivery: true, offers_pickup: true } : { ...s } as unknown as Record<string, string | boolean>); };
+  const { data: loc } = useLocations();
+  const owner = me?.user.role === "owner";
+  const open = (s: Store | "new") => { setEditing(s); setF(s === "new" ? { name: "", address: "", city: "", barangay: "", street: "", phone: "", opening_hours: "8:00 AM - 8:00 PM", offers_delivery: true, offers_pickup: true } : { ...s, barangay: s.barangay ?? "", street: s.street ?? "" } as unknown as Record<string, string | boolean>); };
+  const missing = ["name", "city", "barangay", "street", "address", "phone", "opening_hours"].filter((k) => !String(f[k] ?? "").trim());
   const save = useMutation({
-    mutationFn: () => { const body = { name: f.name, address: f.address, city: f.city, phone: f.phone || null, opening_hours: f.opening_hours || null, offers_delivery: !!f.offers_delivery, offers_pickup: !!f.offers_pickup, ...(editing !== "new" ? { status: f.status } : {}) };
+    mutationFn: () => { const body = { name: f.name, address: f.address, city: f.city, barangay: String(f.barangay).trim(), street: String(f.street).trim(), phone: f.phone || null, opening_hours: f.opening_hours || null, offers_delivery: !!f.offers_delivery, offers_pickup: !!f.offers_pickup, ...(editing !== "new" ? { status: f.status } : {}) };
       return editing === "new" ? post(identity("/business/stores"), body) : patch(identity(`/business/stores/${(editing as Store).id}`), body); },
-    onSuccess: async () => { qc.invalidateQueries({ queryKey: ["my-stores"] }); if (editing === "new") await refresh(); setEditing(null); toast.success("Store saved"); },
+    onSuccess: async () => { qc.invalidateQueries({ queryKey: ["my-stores"] }); if (editing === "new") await refresh(); setEditing(null); toast.success(editing === "new" ? "Store added. StockSync will verify it before customers can see it." : "Store saved"); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
     <div>
-      <PageHeader title="Store Profile" description="Store details shown to customers in the marketplace." actions={me?.user.role === "owner" && <Button variant="accent" onClick={() => open("new")}><Plus />Add store</Button>} />
+      <PageHeader title="Store Profile" description="Store details and photos shown to customers in the marketplace." actions={owner && <Button variant="accent" onClick={() => open("new")}><Plus />Add store</Button>} />
+      <Card className="mb-5 flex gap-3 border-sky-200 bg-sky-soft p-4 text-sm text-heading">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+        <div><p className="font-semibold">Show customers your real store</p>
+          <p className="mt-0.5 text-slate-600">StockSync lists only verified businesses located in Biliran Province. Upload photos of your actual store (storefront with signage, inside, shelves). Photos from the internet, stock photos or another business's photos are rejected. An admin checks each photo and your address before they appear to customers.</p></div>
+      </Card>
       {isLoading ? <Skeleton className="h-48 rounded-xl" /> : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {stores?.map((s) => (
-            <Card key={s.id} className="p-5">
-              <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-navy text-white"><StoreIcon className="h-5 w-5" /></span><div><p className="font-semibold text-heading">{s.name}</p><p className="text-xs text-slate-500">Store #{s.id}</p></div></div><StatusBadge status={s.status} /></div>
-              <div className="mt-4 space-y-1.5 text-sm text-slate-600"><p className="flex gap-2"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{s.address}, {s.city}</p><p>☎ {s.phone ?? "—"} · {s.opening_hours}</p></div>
+            <Card key={s.id} className="overflow-hidden">
+              <div className="relative h-36"><StorePhotoBox url={s.cover_url ?? s.photo_url} name={s.name} /></div>
+              <div className="p-5">
+              <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-heading">{s.name}</p><p className="text-xs text-slate-500">Store #{s.id}</p></div>
+                <div className="flex flex-wrap justify-end gap-1.5"><StatusBadge status={s.status} />{s.review_status === "approved" ? <Badge tone="green"><ShieldCheck className="h-3 w-3" />Verified</Badge> : <Badge tone={s.review_status === "rejected" ? "red" : "amber"}>{s.review_status === "rejected" ? "Needs changes" : "Verification pending"}</Badge>}</div></div>
+              <StoreReviewNotice s={s} />
+              <div className="mt-4 space-y-1.5 text-sm text-slate-600">
+                <p className="flex gap-2"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{[s.street, s.barangay && `Brgy. ${s.barangay}`, s.city].filter(Boolean).join(", ")}{!s.barangay && <Badge tone="amber" className="ml-1">Add barangay</Badge>}</p>
+                <p className="pl-6 text-xs text-slate-500">{s.address}</p>
+                <p>☎ {s.phone ?? "—"} · {s.opening_hours}</p></div>
               <div className="mt-3 flex gap-1.5">{s.offers_pickup && <Badge>Pickup</Badge>}{s.offers_delivery && <Badge tone="blue">Delivery</Badge>}</div>
-              {me?.user.role === "owner" && <Button className="mt-4" variant="outline" size="sm" onClick={() => open(s)}>Edit store</Button>}
+              {owner && <Button className="mt-4" variant="outline" size="sm" onClick={() => open(s)}>Edit store</Button>}
+              <StorePhotosManager store={s} canEdit={owner} />
+              </div>
             </Card>
           ))}
         </div>
       )}
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={editing === "new" ? "Add a store" : "Edit store"} description={editing === "new" ? "Multi-store management requires the Business Pro plan." : undefined} wide
-        footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} onClick={() => save.mutate()}>Save</Button></>}>
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={editing === "new" ? "Add a store" : "Edit store"}
+        description={editing === "new" ? "The store must be physically located in Biliran Province. StockSync verifies it before customers can see it. Multi-store management requires the Business Pro plan."
+          : "Changing the name or location sends the store back for verification; it is hidden until checked."} wide
+        footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} disabled={missing.length > 0} onClick={() => save.mutate()}>Save</Button></>}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Store name" htmlFor="s-n" className="sm:col-span-2"><Input id="s-n" value={String(f.name ?? "")} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <Field label="Address" htmlFor="s-a" className="sm:col-span-2"><Input id="s-a" value={String(f.address ?? "")} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-          <Field label="City" htmlFor="s-c"><Input id="s-c" value={String(f.city ?? "")} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+          <Field label="Official store name" htmlFor="s-n" className="sm:col-span-2" hint="As shown on your signage and business permit"><Input id="s-n" value={String(f.name ?? "")} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label="Municipality" htmlFor="s-c"><Select id="s-c" value={String(f.city ?? "")} onChange={(e) => setF({ ...f, city: e.target.value })}>
+            <option value="">Choose…</option>
+            {loc?.municipalities.map((m) => <option key={m.name}>{m.name}</option>)}
+          </Select></Field>
+          <Field label="Barangay" htmlFor="s-b"><Input id="s-b" value={String(f.barangay ?? "")} onChange={(e) => setF({ ...f, barangay: e.target.value })} placeholder="e.g. Caraycaray" /></Field>
+          <Field label="Purok / street" htmlFor="s-s"><Input id="s-s" value={String(f.street ?? "")} onChange={(e) => setF({ ...f, street: e.target.value })} placeholder="e.g. Purok 3, Vicentillo St." /></Field>
           <Field label="Phone" htmlFor="s-p"><Input id="s-p" value={String(f.phone ?? "")} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-          <Field label="Opening hours" htmlFor="s-h"><Input id="s-h" value={String(f.opening_hours ?? "")} onChange={(e) => setF({ ...f, opening_hours: e.target.value })} /></Field>
-          {editing !== "new" && <Field label="Status" htmlFor="s-st"><Select id="s-st" value={String(f.status ?? "active")} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="active">Active</option><option value="inactive">Inactive (hidden)</option></Select></Field>}
+          <Field label="Complete business address" htmlFor="s-a" className="sm:col-span-2" hint="Landmarks help customers and riders find you"><Input id="s-a" value={String(f.address ?? "")} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+          <Field label="Operating hours" htmlFor="s-h" hint="e.g. Mon–Sat 7:00 AM – 8:00 PM, Sun 8 AM – 12 NN"><Input id="s-h" value={String(f.opening_hours ?? "")} onChange={(e) => setF({ ...f, opening_hours: e.target.value })} /></Field>
+          {editing !== "new" && <Field label="Status" htmlFor="s-st"><Select id="s-st" value={String(f.status ?? "active")} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="active">Open (accepting orders)</option><option value="inactive">Temporarily closed (hidden)</option></Select></Field>}
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={!!f.offers_pickup} onChange={(e) => setF({ ...f, offers_pickup: e.target.checked })} />Offers pickup</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={!!f.offers_delivery} onChange={(e) => setF({ ...f, offers_delivery: e.target.checked })} />Offers store-managed delivery</label>
+          {missing.length > 0 && <p className="text-xs text-slate-500 sm:col-span-2">Required: {missing.map((k) => ({ name: "store name", city: "municipality", barangay: "barangay", street: "purok/street", address: "address", phone: "phone", opening_hours: "operating hours" } as Record<string, string>)[k]).join(", ")}.</p>}
         </div>
       </Dialog>
     </div>
@@ -269,6 +388,7 @@ export function BusinessSettingsPage() {
             </form>
           </CardContent></Card>
       )}
+      <AvatarCard />
       <ProfileForm />
       <AccessibilitySettings />
       <PasswordForm />

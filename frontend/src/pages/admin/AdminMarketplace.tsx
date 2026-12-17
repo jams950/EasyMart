@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Boxes, ClipboardList, Package, Plus, Search, Tags } from "lucide-react";
-import { catalog, errorMessage, get, identity, inventory, orders, post } from "@/services/api";
+import { Boxes, ClipboardList, Package, Pencil, Plus, Search, Tags, Trash2 } from "lucide-react";
+import { catalog, del, errorMessage, get, identity, inventory, orders, patch, post } from "@/services/api";
 import type { InventoryItem, Listing, Order, Paged, Store } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -11,7 +11,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, PageHeader, Pagination, StatCard, Table, TableSkeleton, Tabs, Td } from "@/components/ui/misc";
 import { ProductImage, categoryStyle } from "@/components/ProductImage";
-import { useCategorySummary } from "@/components/CategoryTiles";
+import { useCategorySummary, type CategorySummary } from "@/components/CategoryTiles";
 import { OrdersTable } from "@/pages/business/BusinessCore";
 import { cn, formatNumber, formatPeso, productTitle, timeAgo } from "@/utils/format";
 
@@ -77,21 +77,33 @@ export function AdminProducts() {
 export function AdminCategories() {
   const qc = useQueryClient();
   const { data, isLoading, error } = useCategorySummary();
-  const [open, setOpen] = useState(false);
+  // null = closed, 0 = adding, otherwise the id of the category being edited
+  const [editing, setEditing] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const create = useMutation({
-    mutationFn: () => post(catalog("/categories"), { name: name.trim(), description: description.trim() || null }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["cat-summary"] }); qc.invalidateQueries({ queryKey: ["categories"] }); toast.success("Category added"); setOpen(false); setName(""); setDescription(""); },
+  const [removing, setRemoving] = useState<CategorySummary | null>(null);
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["cat-summary"] }); qc.invalidateQueries({ queryKey: ["categories"] }); };
+  const openForm = (c?: CategorySummary) => { setEditing(c?.id ?? 0); setName(c?.name ?? ""); setDescription(c?.description ?? ""); };
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { name: name.trim(), description: description.trim() || null };
+      return editing ? patch(catalog(`/categories/${editing}`), body) : post(catalog("/categories"), body);
+    },
+    onSuccess: () => { refresh(); toast.success(editing ? "Category updated" : "Category added"); setEditing(null); },
     onError: (e) => toast.error(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => del(catalog(`/categories/${id}`)),
+    onSuccess: () => { refresh(); toast.success("Category removed"); setRemoving(null); },
+    onError: (e) => { toast.error(errorMessage(e)); setRemoving(null); },
   });
   return (
     <div>
       <PageHeader title="Manage Categories" description="Categories shoppers browse by. Stores pick one of these for every product."
-        actions={<Button onClick={() => setOpen(true)}><Plus />Add category</Button>} />
+        actions={<Button onClick={() => openForm()}><Plus />Add category</Button>} />
       {error ? <ErrorState message={errorMessage(error)} /> : isLoading ? <Card><TableSkeleton /></Card> : data?.length ? (
         <Card>
-          <Table head={["Category", "Slug", "Listings"]}>
+          <Table head={["Category", "Slug", "Listings", ""]}>
             {data.map((c) => {
               const [Icon, tone] = categoryStyle(c.name);
               return (
@@ -99,19 +111,27 @@ export function AdminCategories() {
                   <Td><div className="flex items-center gap-3"><span className={cn("grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br", tone)}><Icon className="h-7 w-7" /></span><span className="font-medium text-heading">{c.name}</span></div></Td>
                   <Td className="font-mono text-xs text-slate-500">{c.slug}</Td>
                   <Td className="num">{formatNumber(c.listing_count)}</Td>
+                  <Td className="text-right whitespace-nowrap">
+                    <Button size="sm" variant="ghost" onClick={() => openForm(c)} aria-label={`Edit ${c.name}`}><Pencil />Edit</Button>
+                    <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50" onClick={() => setRemoving(c)} aria-label={`Remove ${c.name}`}><Trash2 />Remove</Button>
+                  </Td>
                 </tr>
               );
             })}
           </Table>
         </Card>
       ) : <Card><EmptyState icon={Tags} title="No categories yet" /></Card>}
-      <Dialog open={open} onOpenChange={setOpen} title="Add category" description="It becomes available to every store right away."
-        footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button loading={create.isPending} disabled={name.trim().length < 2} onClick={() => create.mutate()}>Add category</Button></>}>
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={editing ? "Edit category" : "Add category"}
+        description={editing ? "Products keep their category; only the name and description change." : "It becomes available to every store right away."}
+        footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} disabled={name.trim().length < 2} onClick={() => save.mutate()}>{editing ? "Save changes" : "Add category"}</Button></>}>
         <div className="space-y-4">
           <Field label="Name" htmlFor="cat-name"><Input id="cat-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Baby Products" /></Field>
           <Field label="Description (optional)" htmlFor="cat-desc"><Textarea id="cat-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
         </div>
       </Dialog>
+      <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Remove category?"
+        description={removing?.listing_count ? `${removing.name} still has ${formatNumber(removing.listing_count)} products. Move them to another category first.` : `${removing?.name ?? ""} will no longer be offered to stores.`}
+        footer={<><Button variant="outline" onClick={() => setRemoving(null)}>Cancel</Button><Button variant="destructive" loading={remove.isPending} disabled={!!removing?.listing_count} onClick={() => removing && remove.mutate(removing.id)}>Remove</Button></>} />
     </div>
   );
 }

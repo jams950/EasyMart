@@ -12,7 +12,7 @@ import { SectionHead } from "./Landing";
 
 export const PublicProducts = () => <div className="container-page py-10"><MarketplaceView base="/products" /></div>;
 export const PublicProductDetail = () => <div className="container-page py-10"><ProductDetailView base="/products" storeBase="/stores" listBase="/products" homeHref="/" /></div>;
-export const PublicStores = () => <div className="container-page py-10"><StoreDirectoryView base="/stores" /></div>;
+export const PublicStores = () => <div className="container-page py-10"><StoreDirectoryView base="/stores" productsHref="/products" /></div>;
 export const PublicStoreDetail = () => <div className="container-page py-10"><StoreDetailView productBase="/products" back="/stores" /></div>;
 
 export function About() {

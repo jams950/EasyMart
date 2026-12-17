@@ -37,7 +37,7 @@ export function roleForPath(path: string): Role | null {
  *    becomes visible or is restored from the back/forward cache, so two tabs never act as different users.
  */
 const CHANNEL = "ss-auth";
-const ACCOUNT_KEYS = ["ss.activeStore"];
+const ACCOUNT_KEYS = ["ss.activeStore", "ss.recent"];
 const clearAccountStorage = () => ACCOUNT_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } });
 
 function announce(type: "login" | "logout", userId?: number) {

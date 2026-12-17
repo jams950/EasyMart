@@ -36,6 +36,9 @@ class BusinessRegisterIn(BaseModel):
     contact_number: str = Field(min_length=5, max_length=40)
     store_address: str = Field(min_length=5, max_length=500)
     city: str = Field(min_length=2, max_length=80)
+    barangay: str = Field(min_length=2, max_length=80)
+    street: str = Field(min_length=2, max_length=200)
+    opening_hours: str = Field(min_length=3, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     supporting_info: str | None = Field(default=None, max_length=2000)
     plan_code: str = "basic"
@@ -59,6 +62,7 @@ class UserOut(ORMModel):
     status: str
     created_at: datetime
     last_login_at: datetime | None = None
+    avatar_url: str | None = None
 
 
 class MeOut(BaseModel):
@@ -101,6 +105,21 @@ class StoreOut(ORMModel):
     offers_pickup: bool
     status: str
     created_at: datetime
+    cover_url: str | None = None
+    barangay: str | None = None
+    street: str | None = None
+    review_status: str = "approved"
+    review_note: str | None = None
+
+
+class StorePhotoOut(ORMModel):
+    id: int
+    store_id: int
+    kind: str
+    url: str
+    status: str
+    review_note: str | None
+    created_at: datetime
 
 
 class PublicStoreOut(StoreOut):
@@ -108,12 +127,22 @@ class PublicStoreOut(StoreOut):
     business_category: str
     business_description: str | None
     logo_url: str | None
+    photo_url: str | None = None          # admin-approved photo of the physical store
+    photos: list[StorePhotoOut] = []      # approved photos only
+    owner_name: str | None = None         # business owner / authorized representative
+
+
+class ReviewIn(BaseModel):
+    action: str = Field(pattern="^(approve|reject)$")
+    note: str | None = Field(default=None, max_length=500)
 
 
 class StoreIn(BaseModel):
     name: str = Field(min_length=2, max_length=150)
     address: str = Field(min_length=5, max_length=500)
     city: str = Field(min_length=2, max_length=80)
+    barangay: str = Field(min_length=2, max_length=80)
+    street: str = Field(min_length=2, max_length=200)
     phone: str | None = Field(default=None, max_length=40)
     opening_hours: str | None = Field(default=None, max_length=120)
     offers_delivery: bool = True
@@ -124,6 +153,8 @@ class StoreUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=150)
     address: str | None = Field(default=None, min_length=5, max_length=500)
     city: str | None = Field(default=None, min_length=2, max_length=80)
+    barangay: str | None = Field(default=None, min_length=2, max_length=80)
+    street: str | None = Field(default=None, min_length=2, max_length=200)
     phone: str | None = None
     opening_hours: str | None = None
     offers_delivery: bool | None = None
@@ -258,3 +289,26 @@ class ContactIn(BaseModel):
     email: EmailStr
     subject: str = Field(min_length=2, max_length=200)
     message: str = Field(min_length=5, max_length=5000)
+
+
+class AddressIn(BaseModel):
+    label: str = Field(default="Home", min_length=1, max_length=40)
+    recipient_name: str = Field(min_length=2, max_length=150)
+    phone: str = Field(pattern=r"^(\+?63|0)9\d{9}$")
+    municipality: str = Field(min_length=2, max_length=80)
+    barangay: str = Field(min_length=2, max_length=100)
+    street: str = Field(min_length=2, max_length=200)
+    landmark: str | None = Field(default=None, max_length=200)
+    is_default: bool = False
+
+
+class AddressOut(ORMModel):
+    id: int
+    label: str
+    recipient_name: str
+    phone: str
+    municipality: str
+    barangay: str
+    street: str
+    landmark: str | None
+    is_default: bool

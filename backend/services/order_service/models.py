@@ -2,7 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import (BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text,
+from sqlalchemy import (BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, SmallInteger, String, Text,
                         UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -107,12 +107,33 @@ class Payment(TimestampMixin, Base):
     """Simulated payment record. StockSync does NOT process real payments."""
 
     __tablename__ = "payments"
-    __table_args__ = (CheckConstraint("method in ('cash','simulated_gcash','simulated_maya','simulated_card','simulated_ewallet')", name="ck_pay_method"), S)
+    __table_args__ = (CheckConstraint("method in ('cash','simulated_gcash','simulated_maya','simulated_card','simulated_ewallet','bank_transfer')", name="ck_pay_method"), S)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.orders.id", ondelete="CASCADE"), unique=True)
     method: Mapped[str] = mapped_column(String(30), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    status: Mapped[str] = mapped_column(String(30), default="unpaid", nullable=False)  # unpaid|simulated_paid|refunded_simulated|void
+    # unpaid | pending_verification (customer sent a reference) | paid (seller verified or cash collected)
+    # | payment_rejected | simulated_paid / refunded_simulated (older demo records) | void
+    status: Mapped[str] = mapped_column(String(30), default="unpaid", nullable=False)
     reference: Mapped[str | None] = mapped_column(String(64))
     order: Mapped[Order] = relationship(back_populates="payment")
+
+
+class ProductReview(TimestampMixin, Base):
+    """A rating from a customer who bought the item (one per order line, completed orders only)."""
+
+    __tablename__ = "product_reviews"
+    __table_args__ = (UniqueConstraint("order_item_id", name="uq_review_order_item"),
+                      CheckConstraint("rating between 1 and 5", name="ck_review_rating"), S)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.orders.id", ondelete="CASCADE"), index=True)
+    order_item_id: Mapped[int] = mapped_column(ForeignKey("orders.order_items.id", ondelete="CASCADE"), nullable=False)
+    store_product_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    store_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    customer_user_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    customer_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    rating: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text)
+    seller_reply: Mapped[str | None] = mapped_column(Text)

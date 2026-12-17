@@ -21,6 +21,10 @@ router = APIRouter(tags=["analytics"])
 # ---------------------------------------------------------------- notifications
 def notif_filter(principal: Principal):
     cond = Notification.user_id == principal.user_id
+    if principal.role == "admin":
+        # Platform-wide alerts are addressed to the admin team, not one admin account.
+        cond = or_(cond, Notification.kind.like("admin_%") & Notification.user_id.is_(None) &
+                   Notification.business_id.is_(None))
     if principal.role == "owner" and principal.business_id:
         cond = or_(cond, Notification.business_id == principal.business_id)
     elif principal.role == "employee" and principal.business_id:

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { imageForm } from "@/utils/image";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, Archive, ArchiveRestore, Boxes, ClipboardList, Edit, FileUp, ImagePlus, Minus, Package, Phone, Plus, RefreshCw, Search, ShoppingBag, Store as StoreIcon, TrendingUp, Upload, Wallet } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AlertTriangle, ArrowLeft, Archive, ArchiveRestore, Boxes, ClipboardList, Clock, Edit, FileUp, ImagePlus, Minus, Package, Phone, Plus, Printer, RefreshCw, Search, ShieldCheck, ShoppingBag, Store as StoreIcon, TrendingUp, Upload, Wallet } from "lucide-react";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { analytics, api, catalog, errorMessage, get, inventory, orders, patch, post } from "@/services/api";
 import type { InventoryItem, Listing, Order, Paged } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,6 +17,7 @@ import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, PageHeader, Pagination, Skeleton, StatCard, Table, TableSkeleton, Tabs, Td } from "@/components/ui/misc";
 import { ProductImage } from "@/components/ProductImage";
 import { useCategories } from "@/components/marketplace";
+import { PhotoNotice, photoSource } from "@/components/shop";
 import { OrderTimeline } from "@/pages/customer/CustomerPages";
 import { cn, formatDate, formatNumber, formatPeso, timeAgo, titleCase } from "@/utils/format";
 import { paymentLabel } from "@/utils/format";
@@ -56,6 +58,18 @@ export function BusinessOverview() {
   const kpi = useQuery({ queryKey: ["biz-overview"], queryFn: () => get<{ today: Record<string, number>; last_7_days: Record<string, number>; series: { date: string; revenue: number; orders: number }[] }>(analytics("/analytics/business/overview")) });
   const ords = useQuery({ queryKey: ["orders", "manage", "open"], queryFn: () => get<Paged<Order> & { status_counts: Record<string, number> }>(orders("/manage/orders"), { status: "pending,confirmed,preparing,ready_for_pickup,out_for_delivery", page_size: 6 }) });
   const low = useQuery({ queryKey: ["inventory", storeId, "low"], enabled: !!storeId, queryFn: () => get<InventoryItem[]>(inventory("/inventory"), { store_id: storeId, low_only: true }) });
+  const all = useQuery({ queryKey: ["orders", "manage", "counts"], queryFn: () => get<Paged<Order> & { status_counts: Record<string, number> }>(orders("/manage/orders"), { page_size: 1 }) });
+  const counts = all.data?.status_counts ?? {};
+  const allCount = all.data?.total ?? 0;
+  const products = useQuery({ queryKey: ["listings", storeId, "active", ""], enabled: !!storeId, queryFn: () => get<Listing[]>(catalog("/manage/listings"), { store_id: storeId, status: "active" }) });
+  const lifetime = useQuery({ queryKey: ["report", "sales", "lifetime"], queryFn: async () => {
+    const r = await get<Report>(orders("/manage/reports"), { kind: "sales", group: "year", days: 3650 });
+    return { revenue: r.rows.reduce((t, row) => t + Number(row[4]), 0) };
+  } });
+  const [period, setPeriod] = useState<keyof typeof PERIODS>("day");
+  const sales = useQuery({ queryKey: ["report", "sales", period], queryFn: () => get<Report>(orders("/manage/reports"), { kind: "sales", group: period, days: PERIODS[period].days }) });
+  const series = (sales.data?.rows ?? []).slice().reverse().map((r) => ({ label: String(r[0]).replace("Week of ", ""), revenue: Number(r[4]), orders: Number(r[1]) }));
+  const best = useQuery({ queryKey: ["report", "products", 30], queryFn: () => get<Report>(orders("/manage/reports"), { kind: "products", days: 30 }) });
   return (
     <div>
       <PageHeader eyebrow={me?.business_name ?? ""} title={`Good day, ${me!.user.full_name.split(" ")[0]}`} description="Today's activity across your store." actions={useIsOwner() ? <Button variant="accent" asChild><Link to="/business/products/new"><Plus />Add product</Link></Button> : undefined} />
@@ -65,10 +79,19 @@ export function BusinessOverview() {
         <StatCard label="Open orders" value={ords.data?.total ?? 0} icon={ClipboardList} loading={ords.isLoading} hint="need action" />
         <StatCard label="Low-stock items" value={low.data?.length ?? 0} icon={AlertTriangle} loading={low.isLoading} />
       </div>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Total sales" value={formatPeso(lifetime.data?.revenue ?? 0)} icon={TrendingUp} loading={lifetime.isLoading} hint="all completed orders" />
+        <StatCard label="Total orders" value={formatNumber(allCount)} icon={ClipboardList} loading={all.isLoading} />
+        <StatCard label="Pending · Completed" value={`${formatNumber(counts.pending ?? 0)} · ${formatNumber(counts.completed ?? 0)}`} icon={ShoppingBag} loading={all.isLoading} hint="new orders waiting · finished" />
+        <StatCard label="Products listed" value={formatNumber(products.data?.length ?? 0)} icon={Package} loading={products.isLoading} hint="active, this store" />
+      </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader><div><CardTitle>Last 7 days</CardTitle><p className="num text-sm text-slate-500">{formatPeso(kpi.data?.last_7_days.revenue ?? 0)} revenue · {kpi.data?.last_7_days.orders ?? 0} orders</p></div></CardHeader>
-          <CardContent className="h-64">{kpi.isLoading ? <Skeleton className="h-full w-full rounded-lg" /> : kpi.error ? <ErrorState message={errorMessage(kpi.error)} /> : kpi.data?.series.some((d) => d.revenue > 0 || d.orders > 0) ? <RevenueChart data={kpi.data.series} /> : <EmptyState icon={TrendingUp} title="No sales in the last 7 days" description="Completed orders will chart here." />}</CardContent>
+          <CardHeader className="flex-wrap gap-2">
+            <div><CardTitle>Sales</CardTitle><p className="num text-sm text-slate-500">{formatPeso(series.reduce((t, d) => t + d.revenue, 0))} revenue · {formatNumber(series.reduce((t, d) => t + d.orders, 0))} orders · {PERIODS[period].hint}</p></div>
+            <Tabs value={period} onChange={setPeriod} items={(Object.keys(PERIODS) as (keyof typeof PERIODS)[]).map((k) => ({ value: k, label: PERIODS[k].label }))} />
+          </CardHeader>
+          <CardContent className="h-64">{sales.isLoading ? <Skeleton className="h-full w-full rounded-lg" /> : sales.error ? <ErrorState message={errorMessage(sales.error)} /> : series.some((d) => d.revenue > 0 || d.orders > 0) ? <PeriodChart data={series} /> : <EmptyState icon={TrendingUp} title="No sales in this period" description="Completed orders will chart here." />}</CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>Low stock</CardTitle><Button variant="link" size="sm" asChild><Link to={`${base}/inventory`}>Inventory</Link></Button></CardHeader>
@@ -81,7 +104,39 @@ export function BusinessOverview() {
         <CardHeader><CardTitle>Orders needing attention</CardTitle><Button variant="link" size="sm" asChild><Link to={`${base}/orders`}>All orders</Link></Button></CardHeader>
         {ords.isLoading ? <TableSkeleton rows={3} /> : ords.data?.items.length ? <OrdersTable rows={ords.data.items} base={base} /> : <EmptyState icon={ClipboardList} title="No open orders" description="New orders appear here instantly." />}
       </Card>
+      <Card className="mt-6">
+        <CardHeader><div><CardTitle>Best sellers</CardTitle><p className="text-sm text-slate-500">Completed orders, last 30 days</p></div><Button variant="link" size="sm" asChild><Link to="/business/sales-reports">Reports</Link></Button></CardHeader>
+        {best.isLoading ? <TableSkeleton rows={3} /> : best.data?.rows.length ? (
+          <Table head={["Product", "Store", "Units sold", "Revenue"]}>
+            {best.data.rows.slice(0, 5).map((r, i) => (
+              <tr key={i}><Td className="font-medium text-heading">{r[0]}</Td><Td className="text-slate-600">{r[1]}</Td><Td className="num">{formatNumber(Number(r[2]))}</Td><Td className="num font-semibold">{formatPeso(Number(r[3]))}</Td></tr>
+            ))}
+          </Table>
+        ) : <EmptyState icon={Package} title="No completed sales yet" description="Your top products will appear here." />}
+      </Card>
     </div>
+  );
+}
+
+type Report = { title: string; columns: string[]; rows: (string | number)[][] };
+const PERIODS = {
+  day: { label: "Daily", days: 14, hint: "last 14 days" },
+  week: { label: "Weekly", days: 84, hint: "last 12 weeks" },
+  month: { label: "Monthly", days: 365, hint: "last 12 months" },
+  year: { label: "Yearly", days: 1825, hint: "last 5 years" },
+} as const;
+
+function PeriodChart({ data }: { data: { label: string; revenue: number; orders: number }[] }) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
+        <CartesianGrid stroke="rgb(148 163 184 / 0.25)" vertical={false} />
+        <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} minTickGap={12} />
+        <YAxis tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} width={48} />
+        <Tooltip cursor={{ fill: "rgb(148 163 184 / 0.12)" }} formatter={(v: number, k) => (k === "revenue" ? [formatPeso(v), "Revenue"] : [v, "Orders"])} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} />
+        <Bar dataKey="revenue" fill="#16B8D4" radius={[4, 4, 0, 0]} maxBarSize={36} />
+      </BarChart>
+    </ResponsiveContainer>
   );
 }
 
@@ -105,14 +160,42 @@ export function ProductsPage() {
   return <NeedStore>{(storeId) => <ProductsInner storeId={storeId} />}</NeedStore>;
 }
 
+const PRODUCT_TABS = {
+  active: { label: "On sale", params: { status: "active" }, empty: "No products yet" },
+  pending: { label: "Being verified", params: { review: "pending" }, empty: "Nothing waiting for verification" },
+  attention: { label: "Needs changes", params: { review: "attention" }, empty: "No products need changes" },
+  unavailable: { label: "Paused", params: { status: "unavailable" }, empty: "No paused products" },
+  archived: { label: "Archived", params: { status: "archived" }, empty: "No archived products" },
+} as const;
+type ProductTab = keyof typeof PRODUCT_TABS;
+
+function ReviewCell({ l }: { l: Listing }) {
+  const rs = l.review_status ?? "approved";
+  return (
+    <div className="space-y-1 text-xs">
+      {rs === "approved" ? <Badge tone="green"><ShieldCheck className="h-3 w-3" />Approved</Badge>
+        : <Badge tone={rs === "pending" ? "amber" : "red"}>{rs === "pending" ? "Being verified" : rs === "changes_requested" ? "New photo needed" : "Not approved"}</Badge>}
+      {rs !== "approved" && rs !== "pending" && l.review_note && <p className="max-w-[16rem] text-red-700">{l.review_note}</p>}
+      {photoSource(l.image_url) !== "seller" && <div><PhotoNotice url={l.image_url} /></div>}
+    </div>
+  );
+}
+
 function ProductsInner({ storeId }: { storeId: number }) {
   const owner = useIsOwner();
   const base = useBase();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"active" | "archived">("active");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<ProductTab>(params.get("review") === "attention" ? "attention" : params.get("review") === "pending" ? "pending" : "active");
   const [q, setQ] = useState("");
   const [archiving, setArchiving] = useState<Listing | null>(null);
-  const { data, isLoading, error } = useQuery({ queryKey: ["listings", storeId, tab, q], queryFn: () => get<Listing[]>(catalog("/manage/listings"), { store_id: storeId, status: tab, q: q || undefined }) });
+  const { data, isLoading, error } = useQuery({ queryKey: ["listings", storeId, tab, q], queryFn: () => get<Listing[]>(catalog("/manage/listings"), { store_id: storeId, ...PRODUCT_TABS[tab].params, q: q || undefined }) });
+  const attention = useQuery({ queryKey: ["listings", storeId, "attention-count"], queryFn: () => get<Listing[]>(catalog("/manage/listings"), { store_id: storeId, review: "attention" }) });
+  const avail = useMutation({
+    mutationFn: (l: Listing) => post<Listing>(catalog(`/manage/listings/${l.listing_id}/availability?available=${l.status === "unavailable"}`)),
+    onSuccess: (l) => { qc.invalidateQueries({ queryKey: ["listings"] }); toast.success(l.status === "unavailable" ? "Marked temporarily unavailable. Customers can't order it until you turn it back on." : "Available to order again"); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const arch = useMutation({
     mutationFn: (l: Listing) => post(catalog(`/manage/listings/${l.listing_id}/archive`) + (l.status === "archived" ? "?restore=true" : "")),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["listings"] }); setArchiving(null); toast.success(tab === "active" ? "Product archived" : "Product restored"); },
@@ -123,27 +206,28 @@ function ProductsInner({ storeId }: { storeId: number }) {
       <PageHeader title="Product Management" description={owner ? "Add, edit and archive the products this store sells." : "Products listed by your store (read-only)."}
         actions={owner && <><Button variant="outline" asChild><Link to="/business/products/import"><FileUp />Import CSV</Link></Button><Button variant="accent" asChild><Link to="/business/products/new"><Plus />Add product</Link></Button></>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={tab} onChange={setTab} items={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }]} />
+        <Tabs value={tab} onChange={setTab} items={(Object.keys(PRODUCT_TABS) as ProductTab[]).map((k) => ({ value: k, label: k === "attention" && attention.data?.length ? `${PRODUCT_TABS[k].label} (${attention.data.length})` : PRODUCT_TABS[k].label }))} />
         <div className="relative w-full sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Search name or SKU" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       <Card>
         {error ? <div className="p-5"><ErrorState message={errorMessage(error)} /></div> : isLoading ? <TableSkeleton /> : data?.length ? (
-          <Table head={["Product", "SKU", "Category", "Price", "Stock", "Updated", ""]}>
+          <Table head={["Product", "SKU", "Category", "Price", "Stock", "Verification", ""]}>
             {data.map((l) => (
               <tr key={l.listing_id} className="hover:bg-slate-50/60">
                 <Td><div className="flex items-center gap-3"><div className="aspect-square h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-card"><ProductImage src={l.image_url} name={productTitle(l.name, l.brand)} compact /></div><div><p className="font-medium text-heading">{productTitle(l.name, l.brand)}</p><p className="text-xs text-slate-500">{l.unit}</p></div></div></Td>
                 <Td className="font-mono text-xs text-slate-600">{l.sku}</Td><Td className="text-slate-600">{l.category}</Td>
                 <Td className="num font-semibold">{formatPeso(l.price)}</Td>
                 <Td><div className="flex items-center gap-2"><span className="num">{l.available_quantity}</span><StatusBadge status={l.stock_status} /></div></Td>
-                <Td className="whitespace-nowrap text-xs text-slate-500">{timeAgo(l.inventory_updated_at)}</Td>
+                <Td className="min-w-[10rem]"><ReviewCell l={l} /></Td>
                 <Td>{owner && <div className="flex justify-end gap-1">
+                  {l.status !== "archived" && <Button size="sm" variant="ghost" loading={avail.isPending && avail.variables?.listing_id === l.listing_id} onClick={() => avail.mutate(l)}>{l.status === "unavailable" ? "Make available" : "Pause"}</Button>}
                   <Button size="icon" variant="ghost" asChild aria-label="Edit"><Link to={`${base}/products/${l.listing_id}/edit`}><Edit /></Link></Button>
                   <Button size="icon" variant="ghost" onClick={() => setArchiving(l)} aria-label={l.status === "archived" ? "Restore" : "Archive"}>{l.status === "archived" ? <ArchiveRestore /> : <Archive />}</Button>
                 </div>}</Td>
               </tr>
             ))}
           </Table>
-        ) : <EmptyState icon={Package} title={tab === "active" ? "No products yet" : "No archived products"} description={tab === "active" ? "Add your first product or import a CSV." : undefined} action={owner && tab === "active" ? <Button asChild><Link to="/business/products/new">Add product</Link></Button> : undefined} />}
+        ) : <EmptyState icon={Package} title={PRODUCT_TABS[tab].empty} description={tab === "active" ? "Add your first product or import a CSV." : undefined} action={owner && tab === "active" ? <Button asChild><Link to="/business/products/new">Add product</Link></Button> : undefined} />}
       </Card>
       <ConfirmDialog open={!!archiving} onOpenChange={(o) => !o && setArchiving(null)} title={archiving?.status === "archived" ? "Restore this product?" : "Archive this product?"}
         description={archiving?.status === "archived" ? "It will be visible in the marketplace again." : "It will be hidden from the marketplace. Stock and history are kept."}
@@ -162,6 +246,10 @@ export function ProductFormPage() {
   const existing = useQuery({ queryKey: ["listing-manage", id], enabled: editing, queryFn: () => get<Listing>(catalog(`/manage/listings/${id}`)) });
   const [f, setF] = useState<Record<string, string>>({});
   const [image, setImage] = useState<File | null>(null);
+  const [gallery, setGallery] = useState<File[]>([]);
+  const [video, setVideo] = useState<File | null>(null);
+  const [truePhoto, setTruePhoto] = useState(false);
+  const removeShot = useMutation({ mutationFn: (imgId: number) => api.delete(catalog(`/manage/listings/${id}/images/${imgId}`)), onSuccess: () => { qc.invalidateQueries({ queryKey: ["listing-manage", id] }); toast.success("Photo removed"); }, onError: (e) => toast.error(errorMessage(e)) });
   const v = (k: string, fallback = "") => f[k] ?? (existing.data ? String((existing.data as unknown as Record<string, unknown>)[k] ?? "") : fallback);
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const save = useMutation({
@@ -169,49 +257,103 @@ export function ProductFormPage() {
       let listing: Listing;
       if (editing) {
         const body: Record<string, unknown> = {};
-        for (const [k, val] of Object.entries(f)) body[k] = k === "category_id" || k === "low_stock_threshold" ? Number(val) : val;
+        for (const [k, val] of Object.entries(f)) body[k] = k === "category_id" || k === "low_stock_threshold" ? Number(val) : k === "compare_at_price" ? (val === "" ? 0 : val) : val;
         listing = await patch<Listing>(catalog(`/manage/listings/${id}`), body);
       } else {
         listing = await post<Listing>(catalog("/manage/listings"), {
-          store_id: storeId, sku: v("sku"), price: v("price"), description: v("description") || null,
+          store_id: storeId, sku: v("sku"), price: v("price"), description: v("description") || null, compare_at_price: v("compare_at_price") || null,
           initial_stock: Number(v("initial_stock", "0")), low_stock_threshold: Number(v("low_stock_threshold", "5")),
-          product: { name: v("name"), brand: v("brand") || null, unit: v("unit") || null, barcode: v("barcode") || null, category_id: Number(v("category_id")) },
+          product: { name: v("name"), brand: v("brand") || null, unit: v("unit") || null, variant: v("variant") || null, barcode: v("barcode") || null, category_id: Number(v("category_id")) },
         });
       }
-      if (image) { const fd = new FormData(); fd.append("file", image); listing = (await api.post<Listing>(catalog(`/manage/listings/${listing.listing_id}/image`), fd)).data; }
+      if (image) { const fd = await imageForm(image); listing = (await api.post<Listing>(catalog(`/manage/listings/${listing.listing_id}/image`), fd)).data; }
+      for (const g of gallery) { const fd = await imageForm(g); listing = (await api.post<Listing>(catalog(`/manage/listings/${listing.listing_id}/images`), fd)).data; }
+      if (video) { const fd = new FormData(); fd.append("file", video); listing = (await api.post<Listing>(catalog(`/manage/listings/${listing.listing_id}/video`), fd)).data; }
+      if (!editing && f.video_url) listing = await patch<Listing>(catalog(`/manage/listings/${listing.listing_id}`), { video_url: f.video_url });
       return listing;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["listings"] }); toast.success(editing ? "Product updated" : "Product created and stock initialized"); nav("/business/products"); },
+    onSuccess: (l) => { qc.invalidateQueries({ queryKey: ["listings"] }); qc.invalidateQueries({ queryKey: ["listing-manage", id] });
+      toast.success(l.review_status === "pending" ? "Saved and sent to StockSync for verification. Customers see it once approved." : editing ? "Product updated" : "Product created and stock initialized");
+      nav("/business/products"); },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const resubmit = useMutation({ mutationFn: () => post<Listing>(catalog(`/manage/listings/${id}/submit`)), onSuccess: () => { qc.invalidateQueries({ queryKey: ["listing-manage", id] }); qc.invalidateQueries({ queryKey: ["listings"] }); toast.success("Sent back for verification"); }, onError: (e) => toast.error(errorMessage(e)) });
+  const newPhotos = !!image || gallery.length > 0;
+  const hasOwnPhoto = photoSource(existing.data?.image_url) === "seller";
+  const photoMissing = !editing ? !newPhotos : !hasOwnPhoto && !newPhotos;
+  const blockers = [!editing && !v("description").trim() && "a description", !v("brand").trim() && "the brand", !v("unit").trim() && "the size or weight",
+    !editing && !newPhotos && "a photo of the actual product", newPhotos && !truePhoto && "the photo confirmation"].filter(Boolean) as string[];
   if (editing && existing.isLoading) return <Skeleton className="h-96 rounded-xl" />;
+  const rs = existing.data?.review_status;
   return (
     <div className="max-w-3xl">
       <Link to="/business/products" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />Products</Link>
       <PageHeader title={editing ? "Edit Product" : "Add Product"} description={editing ? "Changes apply to this store's listing only." : "Products are matched to a standardized record so customers can compare prices across stores."} />
+      {editing && rs && rs !== "approved" && (
+        <div className={cn("mb-5 flex flex-wrap items-start gap-3 rounded-xl p-4 text-sm", rs === "pending" ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800")}>
+          {rs === "pending" ? <Clock className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{rs === "pending" ? "Waiting for verification" : rs === "changes_requested" ? "StockSync asked for a new photo" : "Not approved"}</p>
+            <p className="mt-0.5">{rs === "pending" ? "Customers will see this product once an admin checks its photo, brand and variant." : existing.data?.review_note}</p>
+            {rs !== "pending" && <p className="mt-1 text-xs">Fix it below and save (a new photo is sent for checking automatically), or send it back if you already corrected it.</p>}
+          </div>
+          {rs !== "pending" && <Button type="button" size="sm" variant="outline" loading={resubmit.isPending} onClick={() => resubmit.mutate()}>Send for verification</Button>}
+        </div>
+      )}
+      <Card className="mb-5 flex gap-3 border-sky-200 bg-sky-soft p-4 text-sm text-heading">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+        <p className="text-slate-700"><b className="text-heading">Use photos of the actual product you sell.</b> The photo must show the same brand, flavour or variant, size and current packaging as the listing (e.g. Lucky Me Pancit Canton <i>Original</i>, not Chilimansi). An admin checks new and changed products before customers can see them.</p>
+      </Card>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-6">
         <Card><CardHeader><CardTitle>Product information</CardTitle></CardHeader><CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Product name" htmlFor="name" className="sm:col-span-2"><Input id="name" required minLength={2} value={v("name")} onChange={set("name")} placeholder="e.g. Jasmine Rice" /></Field>
-          <Field label="Brand" htmlFor="brand"><Input id="brand" value={v("brand")} onChange={set("brand")} /></Field>
-          <Field label="Size / unit" htmlFor="unit"><Input id="unit" value={v("unit")} onChange={set("unit")} placeholder="e.g. 5 kg, 1.5 L" /></Field>
+          <Field label="Product name" htmlFor="name" className="sm:col-span-2"><Input id="name" required minLength={2} value={v("name")} onChange={set("name")} placeholder="e.g. Pancit Canton" /></Field>
+          <Field label="Brand" htmlFor="brand" hint="Write “Local” or “Unbranded” for fresh produce"><Input id="brand" required value={v("brand")} onChange={set("brand")} placeholder="e.g. Lucky Me" /></Field>
+          <Field label="Variant / flavour" htmlFor="variant" hint="Leave empty if there's only one kind"><Input id="variant" maxLength={100} value={v("variant")} onChange={set("variant")} placeholder="e.g. Original, Chilimansi" /></Field>
+          <Field label="Size or weight" htmlFor="unit"><Input id="unit" required value={v("unit")} onChange={set("unit")} placeholder="e.g. 80 g, 5 kg, 1.5 L" /></Field>
           <Field label="Category" htmlFor="cat"><Select id="cat" required value={v("category_id")} onChange={set("category_id")}><option value="">Choose…</option>{cats?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
           {!editing && <Field label="Barcode (optional)" htmlFor="bc" hint="8–14 digits"><Input id="bc" pattern="\d{8,14}" value={v("barcode")} onChange={set("barcode")} /></Field>}
-          <Field label="Description" htmlFor="desc" className="sm:col-span-2"><Textarea id="desc" rows={3} value={v("description")} onChange={set("description")} /></Field>
-          <Field label="Product image" htmlFor="img" hint="PNG, JPG or WebP up to 2 MB" className="sm:col-span-2">
+          <Field label="Description" htmlFor="desc" className="sm:col-span-2"><Textarea id="desc" rows={3} required={!editing} value={v("description")} onChange={set("description")} placeholder="What it is, packaging, how it's sold (per piece, per pack, per kilo)…" /></Field>
+          <Field label="Main product photo" htmlFor="img" hint={editing && !hasOwnPhoto ? (existing.data?.image_url ? "This listing uses a reference photo, not your own. Upload a photo of the actual product." : "No photo yet. Upload a photo of the actual product.") : "A clear photo of the actual item, packaging facing the camera. PNG, JPG or WebP up to 2 MB"} className="sm:col-span-2">
             <div className="flex items-center gap-4">
               <div className="aspect-square h-20 w-20 overflow-hidden rounded-xl border border-slate-200 bg-card"><ProductImage src={image ? URL.createObjectURL(image) : existing.data?.image_url} name={existing.data ? productTitle(existing.data.name, existing.data.brand) : "Product photo preview"} compact /></div>
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50"><ImagePlus className="h-4 w-4" />Choose image<input id="img" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setImage(e.target.files?.[0] ?? null)} /></label>
             </div>
           </Field>
+          <Field label="More photos (gallery)" htmlFor="gal" hint="Up to 8 extra photos: other angles, packaging, nutrition label" className="sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-3">
+              {existing.data?.images?.map((g) => (
+                <div key={g.id} className="group relative aspect-square h-16 w-16 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <ProductImage src={g.url} name="Gallery photo" compact />
+                  <button type="button" onClick={() => removeShot.mutate(g.id)} className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-white opacity-90 hover:opacity-100" aria-label="Remove photo"><Minus className="h-3 w-3" /></button>
+                </div>
+              ))}
+              {gallery.map((g, i) => <div key={i} className="aspect-square h-16 w-16 overflow-hidden rounded-lg border-2 border-dashed border-primary bg-white"><img src={URL.createObjectURL(g)} alt="" className="h-full w-full object-contain" /></div>)}
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50"><Plus className="h-4 w-4" />Add photos<input id="gal" type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setGallery([...gallery, ...Array.from(e.target.files ?? [])].slice(0, 8 - (existing.data?.images?.length ?? 0)))} /></label>
+            </div>
+          </Field>
+          {newPhotos && <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-cyan-600" checked={truePhoto} onChange={(e) => setTruePhoto(e.target.checked)} />
+            These photos show the actual product we sell: the same brand, variant, size and current packaging as this listing.</label>}
+          {editing && photoMissing && <p className="flex items-center gap-1.5 text-sm text-amber-800 sm:col-span-2"><AlertTriangle className="h-4 w-4" />Customers see “{existing.data?.image_url ? "Reference photo" : "Photo pending"}” on this product until you upload your own.</p>}
+          <Field label="Product video (optional)" htmlFor="vid" hint="Paste a YouTube link, or upload a short MP4/WebM clip (max 25 MB)" className="sm:col-span-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input id="vid" type="url" placeholder="https://youtube.com/watch?v=…" value={v("video_url")} onChange={set("video_url")} />
+              <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50"><Upload className="h-4 w-4" />{video ? video.name.slice(0, 18) : "Upload clip"}<input type="file" accept="video/mp4,video/webm" className="sr-only" onChange={(e) => setVideo(e.target.files?.[0] ?? null)} /></label>
+            </div>
+          </Field>
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Pricing & inventory</CardTitle></CardHeader><CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="SKU" htmlFor="sku" hint="Unique within this store"><Input id="sku" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,63}" value={v("sku")} onChange={set("sku")} /></Field>
-          <Field label="Price (₱)" htmlFor="price"><Input id="price" type="number" min={0} step="0.01" required value={v("price")} onChange={set("price")} /></Field>
+          <Field label="Selling price (₱)" htmlFor="price"><Input id="price" type="number" min={0} step="0.01" required value={v("price")} onChange={set("price")} /></Field>
+          <Field label="Original price (₱, optional)" htmlFor="was" hint={Number(v("compare_at_price")) > Number(v("price")) && Number(v("price")) > 0 ? `Shows as ${Math.round((1 - Number(v("price")) / Number(v("compare_at_price"))) * 100)}% off in Flash Deals` : "Set higher than the selling price to show a discount. Leave empty for no discount."}>
+            <Input id="was" type="number" min={0} step="0.01" value={v("compare_at_price")} onChange={set("compare_at_price")} /></Field>
           {!editing && <Field label="Opening stock" htmlFor="stock"><Input id="stock" type="number" min={0} required value={v("initial_stock", "0")} onChange={set("initial_stock")} /></Field>}
           <Field label="Low-stock alert at" htmlFor="low"><Input id="low" type="number" min={0} value={v("low_stock_threshold", "5")} onChange={set("low_stock_threshold")} /></Field>
           {editing && <p className="text-sm text-slate-500 sm:col-span-2">To change stock levels use <Link className="font-medium text-emerald-700" to="/business/inventory">Inventory Management</Link>, so every change is recorded in the movement history.</p>}
         </CardContent></Card>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => nav(-1)}>Cancel</Button><Button type="submit" loading={save.isPending}>{editing ? "Save changes" : "Create product"}</Button></div>
+        <div className="flex flex-col items-end gap-2">
+          {blockers.length > 0 && <p className="text-sm text-slate-500">Still needed: {blockers.join(", ")}.</p>}
+          <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => nav(-1)}>Cancel</Button><Button type="submit" loading={save.isPending} disabled={blockers.length > 0}>{editing ? "Save changes" : "Submit product"}</Button></div>
+        </div>
       </form>
     </div>
   );
@@ -433,17 +575,21 @@ export function StaffOrderDetail() {
   if (error || !o) return <ErrorState message={errorMessage(error, "Order not found")} />;
   const isAdmin = me?.user.role === "admin";
   // Admins can only cancel (the server enforces this too); preparing and handing over is the store's job.
-  const allowed = (o.allowed_transitions ?? []).filter((s) => !(s === "ready_for_pickup" && o.fulfillment_type !== "pickup") && !(s === "out_for_delivery" && o.fulfillment_type !== "delivery") && (!isAdmin || s === "cancelled"));
+  const allowed = (o.allowed_transitions ?? []).filter((s) => !isAdmin || s === "cancelled");
+  const delivery = o.fulfillment_type === "delivery";
+  const actionLabel = (s: string) => delivery && s === "ready_for_pickup" ? "Mark ready for delivery" : delivery && s === "completed" ? "Mark delivered" : ACTIONS[s]!.label;
+  const unpaid = !!o.payment && o.payment.method !== "cash" && !["paid", "simulated_paid"].includes(o.payment.status);
   return (
     <div>
       <Link to={`${base}/orders`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />Orders</Link>
-      <PageHeader title={`Order ${o.order_number}`} description={<>{o.customer_name}{o.customer_phone && <> · <a href={`tel:${o.customer_phone}`} className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"><Phone className="h-3.5 w-3.5" />{o.customer_phone}</a></>} · placed {formatDate(o.created_at, true)}</>} actions={<StatusBadge status={o.status} />} />
+      <PageHeader title={`Order ${o.order_number}`} description={<>{o.customer_name}{o.customer_phone && <> · <a href={`tel:${o.customer_phone}`} className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"><Phone className="h-3.5 w-3.5" />{o.customer_phone}</a></>} · placed {formatDate(o.created_at, true)}</>} actions={<><StatusBadge status={o.status} /><Button variant="outline" asChild><Link to={`${base}/orders/${o.id}/receipt`}><Printer />Print receipt</Link></Button></>} />
       {allowed.length > 0 && (
         <Card className="mb-6 flex flex-wrap items-center gap-2 border-l-4 border-l-emerald-500 p-4">
           <span className="mr-2 text-sm font-semibold text-heading">Next step{o.fulfillment_type === "delivery" ? " · Delivery" : " · Pickup"}</span>
           {allowed.sort((a, b) => (ACTIONS[a]!.variant === "destructive" || a === "cancelled" ? 1 : 0) - (ACTIONS[b]!.variant === "destructive" || b === "cancelled" ? 1 : 0)).map((s) => (
-            <Button key={s} variant={ACTIONS[s]!.variant} loading={m.isPending && m.variables?.status === s} onClick={() => (s === "rejected" || s === "cancelled" ? setReasonFor(s) : m.mutate({ status: s }))}>{ACTIONS[s]!.label}</Button>
+            <Button key={s} variant={ACTIONS[s]!.variant} disabled={s === "completed" && unpaid} title={s === "completed" && unpaid ? "Verify the payment first" : undefined} loading={m.isPending && m.variables?.status === s} onClick={() => (s === "rejected" || s === "cancelled" ? setReasonFor(s) : m.mutate({ status: s }))}>{actionLabel(s)}</Button>
           ))}
+          {unpaid && allowed.includes("completed") && <span className="text-xs text-amber-700">Verify the customer's payment before completing.</span>}
         </Card>
       )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
@@ -457,8 +603,8 @@ export function StaffOrderDetail() {
         <div className="space-y-6">
           <Card><CardHeader><CardTitle>{o.fulfillment_type === "delivery" ? "Delivery details" : "Pickup"}</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-slate-600">
             {o.delivery_address && <p>{o.delivery_address}</p>}{o.notes && <p className="rounded-lg bg-amber-50 p-2 text-amber-900">Customer note: {o.notes}</p>}
-            <p>Payment: {paymentLabel(o.payment?.method)} · <StatusBadge status={o.payment?.status ?? "unpaid"} /></p>
           </CardContent></Card>
+          <StaffPaymentCard o={o} canVerify={!isAdmin} onChange={(r) => qc.setQueryData(["order", id], r)} />
           <Card><CardHeader><CardTitle>Timeline</CardTitle></CardHeader><CardContent><OrderTimeline order={o} /></CardContent></Card>
         </div>
       </div>
@@ -467,5 +613,45 @@ export function StaffOrderDetail() {
         <Field label="Reason (shown to the customer)" htmlFor="rsn"><Textarea id="rsn" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Item damaged, store closing early" /></Field>
       </Dialog>
     </div>
+  );
+}
+
+
+/** Payment check for e-wallet and bank orders: compare the customer's reference with the store's own account. */
+function StaffPaymentCard({ o, canVerify, onChange }: { o: Order; canVerify: boolean; onChange: (r: Order) => void }) {
+  const qc = useQueryClient();
+  const [rejecting, setRejecting] = useState(false);
+  const [note, setNote] = useState("");
+  const m = useMutation({
+    mutationFn: (v: { action: "verify" | "reject"; note?: string }) => post<Order>(orders(`/manage/orders/${o.id}/payment`), v),
+    onSuccess: (r, v) => { onChange(r); qc.invalidateQueries({ queryKey: ["orders"] }); setRejecting(false); setNote(""); toast.success(v.action === "verify" ? "Payment verified. The customer has been notified." : "Customer asked to check their payment."); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const p = o.payment;
+  if (!p) return null;
+  return (
+    <Card className={cn(p.status === "pending_verification" && "ring-2 ring-violet-300")}>
+      <CardHeader><CardTitle>Payment</CardTitle><StatusBadge status={p.status} /></CardHeader>
+      <CardContent className="space-y-2 text-sm text-slate-600">
+        <p className="flex justify-between"><span>Method</span><b className="text-heading">{paymentLabel(p.method)}</b></p>
+        <p className="flex justify-between"><span>Amount</span><b className="num text-heading">{formatPeso(o.total)}</b></p>
+        {p.reference && <p className="flex justify-between"><span>Reference</span><span className="font-mono text-heading">{p.reference}</span></p>}
+        {p.method === "cash" && <p className="rounded-lg bg-slate-50 p-2 text-xs">Collect cash {o.fulfillment_type === "delivery" ? "on delivery" : "at pickup"}. It's marked paid when the order is completed.</p>}
+        {p.status === "awaiting_payment" && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Waiting for the customer to send their reference number.</p>}
+        {canVerify && p.status === "pending_verification" && (
+          <div className="space-y-2 pt-1">
+            <p className="text-xs">Check your {paymentLabel(p.method)} account for this reference and amount.</p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="accent" className="flex-1" loading={m.isPending && m.variables?.action === "verify"} onClick={() => m.mutate({ action: "verify" })}>Payment received</Button>
+              <Button size="sm" variant="outline" className="flex-1" onClick={() => setRejecting(true)}>Not found</Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+      <Dialog open={rejecting} onOpenChange={setRejecting} title="Payment not found" description="The customer will be asked to check their reference number."
+        footer={<><Button variant="outline" onClick={() => setRejecting(false)}>Back</Button><Button variant="destructive" loading={m.isPending} onClick={() => m.mutate({ action: "reject", note: note || undefined })}>Send</Button></>}>
+        <Field label="Note to the customer (optional)" htmlFor="pnote"><Input id="pnote" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Amount received was ₱100 short" /></Field>
+      </Dialog>
+    </Card>
   );
 }

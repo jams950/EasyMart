@@ -40,5 +40,5 @@ export function pctChange(curr: number, prev: number) {
 export const productTitle = (name: string, brand?: string | null) =>
   brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name;
 
-const PAY: Record<string, string> = { cash: "Cash on Delivery", simulated_gcash: "GCash (simulated)", simulated_maya: "Maya (simulated)", simulated_card: "Card (simulated)", simulated_ewallet: "E-wallet (simulated)" };
+const PAY: Record<string, string> = { cash: "Cash on Delivery", simulated_gcash: "GCash", simulated_maya: "Maya", bank_transfer: "Bank Transfer", simulated_card: "Card (demo)", simulated_ewallet: "E-wallet (demo)" };
 export const paymentLabel = (m?: string | null) => (m ? PAY[m] ?? titleCase(m) : "—");

@@ -11,11 +11,12 @@ from shared.platform_models import AuditLog, PlatformSetting
 from shared.schemas import client_ip
 from shared.security import Principal, require_internal, require_roles
 
-from .logic import SERVICE, emit_store_upserted
-from .models import (Business, ContactMessage, Customer, Employee, Store, Subscription, SubscriptionInvoice,
+from .logic import DEFAULT_LOCATIONS, SERVICE, emit_store_upserted, store_photo_url
+from .models import (Business, ContactMessage, Customer, Employee, Store, StorePhoto, Subscription, SubscriptionInvoice,
                      SubscriptionPlan, User)
 from .routes_business import _public_store, _sub_out
-from .schemas import BusinessAdminOut, PlanIn, PlanOut, PlanUpdate, PublicStoreOut, StatusChangeIn, UserOut
+from .schemas import (BusinessAdminOut, PlanIn, PlanOut, PlanUpdate, PublicStoreOut, ReviewIn, StatusChangeIn,
+                      UserOut)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 internal = APIRouter(prefix="/internal", tags=["internal"], dependencies=[Depends(require_internal)])
@@ -32,6 +33,10 @@ DEFAULT_SETTINGS = {
     "marketplace": {"reservation_ttl_minutes": 30, "default_delivery_fee": 49, "maintenance_mode": False},
     "search": {"default_workers": 4, "parallel_threshold_stores": 8},
     "support": {"email": "support@stocksync.ph", "phone": "+63 53 500 1234"},
+    # Served municipalities. Stores must be located in one of these; add one here to open it up.
+    "locations": DEFAULT_LOCATIONS,
+    # Product verification: when on, new and changed listings wait for an admin before going public.
+    "verification": {"require_product_approval": True},
 }
 
 
@@ -106,6 +111,9 @@ def change_business_status(business_id: int, body: StatusChangeIn, request: Requ
             from .logic import start_subscription
             start_subscription(db, b, sub.plan, status="active")
     for s in b.stores:
+        # Approving the application approves the store details submitted with it.
+        if body.status == "approved" and s.review_status == "pending":
+            s.review_status, s.review_note = "approved", None
         emit_store_upserted(db, s, b)
     emit(db, "business.status_changed", {"business_id": b.id, "owner_user_id": b.owner_user_id, "name": b.name,
                                          "old_status": old, "status": b.status, "reason": body.reason}, SERVICE)
@@ -121,6 +129,89 @@ def admin_stores(q: str | None = None, _: Principal = Depends(admin_only), db: S
     if q:
         stmt = stmt.where(or_(Store.name.ilike(f"%{q}%"), Store.city.ilike(f"%{q}%")))
     return [_public_store(s) for s in db.scalars(stmt.order_by(Store.id)).all()]
+
+
+# ---------------------------------------------------------------- store verification
+def _verification_row(s: Store) -> dict:
+    out = _public_store(s, all_photos=True).model_dump()
+    b = s.business
+    return {**out, "business_status": b.status, "is_demo": b.is_demo, "owner_email": b.owner.email,
+            "contact_number": b.contact_number, "supporting_info": b.supporting_info,
+            "pending_photos": sum(p.status == "pending" for p in s.photos),
+            "approved_photos": sum(p.status == "approved" for p in s.photos)}
+
+
+@router.get("/verification/stores")
+def verification_stores(status: str = Query("pending", pattern="^(pending|photos|missing_photo|all)$"),
+                        _: Principal = Depends(admin_only), db: Session = Depends(get_db)):
+    """pending: store details to check · photos: stores with photos to check · missing_photo: public-eligible
+    stores with no approved photo yet · all: every real store."""
+    stmt = select(Store).join(Business).where(Business.is_benchmark.is_(False))
+    if status == "pending":
+        stmt = stmt.where(Store.review_status == "pending")
+    elif status == "photos":
+        stmt = stmt.where(Store.id.in_(select(StorePhoto.store_id).where(StorePhoto.status == "pending")))
+    elif status == "missing_photo":
+        stmt = stmt.where(Business.is_demo.is_(False),
+                          ~Store.id.in_(select(StorePhoto.store_id).where(StorePhoto.status == "approved")))
+    return [_verification_row(s) for s in db.scalars(stmt.order_by(Store.id)).all()]
+
+
+@router.post("/stores/{store_id}/review")
+def review_store(store_id: int, body: ReviewIn, request: Request, principal: Principal = Depends(admin_only),
+                 db: Session = Depends(get_db)):
+    s = db.get(Store, store_id)
+    if not s or s.business.is_benchmark:
+        raise HTTPException(404, "Store not found")
+    if body.action == "reject" and not (body.note or "").strip():
+        raise HTTPException(422, "Give the seller a reason so they can correct the store details")
+    s.review_status = "approved" if body.action == "approve" else "rejected"
+    s.review_note = (body.note or "").strip() or None
+    emit_store_upserted(db, s, s.business)
+    emit(db, "store.reviewed", {"store_id": s.id, "store_name": s.name, "business_id": s.business_id,
+                                "status": s.review_status, "note": s.review_note}, SERVICE)
+    audit(db, SERVICE, f"store.{s.review_status}", principal, "store", s.id, {"note": s.review_note}, client_ip(request))
+    db.commit()
+    return _verification_row(s)
+
+
+@router.get("/store-photos")
+def list_store_photos(status: str | None = Query(None, pattern="^(pending|approved|rejected)$"),
+                      _: Principal = Depends(admin_only), db: Session = Depends(get_db)):
+    stmt = select(StorePhoto, Store.name, Store.city).join(Store, Store.id == StorePhoto.store_id).join(Business).where(
+        Business.is_benchmark.is_(False))
+    if status:
+        stmt = stmt.where(StorePhoto.status == status)
+    return [{"id": p.id, "store_id": p.store_id, "store_name": n, "city": c, "kind": p.kind, "url": p.url,
+             "status": p.status, "review_note": p.review_note, "created_at": p.created_at}
+            for p, n, c in db.execute(stmt.order_by(StorePhoto.id.desc()).limit(500)).all()]
+
+
+@router.post("/store-photos/{photo_id}/review")
+def review_store_photo(photo_id: int, body: ReviewIn, request: Request, principal: Principal = Depends(admin_only),
+                       db: Session = Depends(get_db)):
+    p = db.get(StorePhoto, photo_id)
+    if not p:
+        raise HTTPException(404, "Photo not found")
+    if body.action == "reject" and not (body.note or "").strip():
+        raise HTTPException(422, "Say why the photo was not accepted, e.g. it does not show this store")
+    s = db.get(Store, p.store_id)
+    p.status = "approved" if body.action == "approve" else "rejected"
+    p.review_note = (body.note or "").strip() or None
+    p.reviewed_at = datetime.now(timezone.utc)
+    if p.kind == "cover":
+        if p.status == "approved":
+            s.cover_url = p.url
+        elif s.cover_url == p.url:
+            s.cover_url = None
+    db.flush()
+    emit_store_upserted(db, s, s.business)
+    emit(db, "store_photo.reviewed", {"store_id": s.id, "store_name": s.name, "business_id": s.business_id,
+                                      "kind": p.kind, "status": p.status, "note": p.review_note}, SERVICE)
+    audit(db, SERVICE, f"store.photo_{p.status}", principal, "store", s.id, {"photo_id": p.id, "note": p.review_note},
+          client_ip(request))
+    db.commit()
+    return {"id": p.id, "status": p.status, "review_note": p.review_note, "store_photo_url": store_photo_url(s)}
 
 
 @router.get("/users")

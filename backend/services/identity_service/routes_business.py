@@ -5,31 +5,33 @@ from sqlalchemy.orm import Session
 
 from shared.config import settings
 from shared.db import get_db
-from shared.events import audit
+from shared.events import audit, emit
 from shared.schemas import client_ip
 from shared.uploads import save_image
 from shared.security import Principal, get_principal, hash_password, require_roles
 
-from .logic import SERVICE, current_plan, emit_store_upserted, get_owned_business, start_subscription
-from .models import Business, Employee, Store, Subscription, SubscriptionInvoice, SubscriptionPlan, User
+from .logic import (SERVICE, check_municipality, current_plan, emit_store_upserted, get_owned_business,
+                    public_store_conditions, served_locations, start_subscription, store_photo_url)
+from .models import Business, Employee, Store, StorePhoto, Subscription, SubscriptionInvoice, SubscriptionPlan, User
 from .schemas import (BusinessOut, BusinessUpdate, ChangePlanIn, EmployeeIn, EmployeeOut, EmployeeUpdate, InvoiceOut,
-                      PlanOut, PublicStoreOut, StoreIn, StoreOut, StoreUpdate, SubscriptionOut)
+                      PlanOut, PublicStoreOut, StoreIn, StoreOut, StorePhotoOut, StoreUpdate, SubscriptionOut)
 
 router = APIRouter(tags=["business"])
 owner_only = require_roles("owner")
 
-def _public_store(s: Store) -> PublicStoreOut:
+def _public_store(s: Store, all_photos: bool = False) -> PublicStoreOut:
+    photos = [StorePhotoOut.model_validate(p) for p in s.photos if all_photos or p.status == "approved"]
     return PublicStoreOut(**StoreOut.model_validate(s).model_dump(), business_name=s.business.name,
                           business_category=s.business.category, business_description=s.business.description,
-                          logo_url=s.business.logo_url)
+                          logo_url=s.business.logo_url, photo_url=store_photo_url(s), photos=photos,
+                          owner_name=s.business.owner.full_name)
 
 
 # ---------- Public store directory ----------
 @router.get("/stores", response_model=list[PublicStoreOut])
 def list_public_stores(q: str | None = None, city: str | None = None, category: str | None = None,
                        db: Session = Depends(get_db)):
-    stmt = (select(Store).join(Business).where(Business.status == "approved", Store.status == "active",
-                                               Business.is_benchmark.is_(False)))
+    stmt = select(Store).join(Business).where(*public_store_conditions())
     if q and q.strip():
         term = q.strip()
         # A municipality name ("Naval", "Biliran") means "every store in that town". Matching the address
@@ -48,17 +50,26 @@ def list_public_stores(q: str | None = None, city: str | None = None, category: 
     return [_public_store(s) for s in db.scalars(stmt.order_by(Store.name)).all()]
 
 
+@router.get("/locations")
+def locations(db: Session = Depends(get_db)):
+    """Municipalities StockSync serves, with how many open stores each has."""
+    cfg = served_locations(db)
+    counts = dict(db.execute(select(Store.city, func.count()).join(Business)
+                             .where(*public_store_conditions()).group_by(Store.city)).all())
+    return {"province": cfg["province"],
+            "municipalities": [{"name": m, "store_count": counts.get(m, 0)} for m in cfg["municipalities"]]}
+
+
 @router.get("/stores/cities", response_model=list[str])
 def list_cities(db: Session = Depends(get_db)):
-    rows = db.scalars(select(Store.city).join(Business).where(Business.status == "approved",
-                                                              Business.is_benchmark.is_(False)).distinct())
+    rows = db.scalars(select(Store.city).join(Business).where(*public_store_conditions()).distinct())
     return sorted(rows.all())
 
 
 @router.get("/stores/{store_id}", response_model=PublicStoreOut)
 def get_public_store(store_id: int, db: Session = Depends(get_db)):
-    s = db.get(Store, store_id)
-    if not s or s.business.status != "approved":
+    s = db.scalar(select(Store).join(Business).where(Store.id == store_id, *public_store_conditions()))
+    if not s:
         raise HTTPException(404, "Store not found")
     return _public_store(s)
 
@@ -116,7 +127,10 @@ def create_store(body: StoreIn, request: Request, principal: Principal = Depends
     limit = plan.max_stores if plan else 1
     if len(biz.stores) >= limit:
         raise HTTPException(402, f"Your plan allows {limit} store(s). Upgrade to Business Pro for multi-store management.")
-    store = Store(business_id=biz.id, **body.model_dump())
+    data = body.model_dump()
+    data["city"] = check_municipality(db, body.city)
+    # Every new store is checked by an admin (location, details, photos) before it goes public.
+    store = Store(business_id=biz.id, review_status="pending", **{k: v for k, v in data.items()})
     db.add(store)
     db.flush()
     emit_store_upserted(db, store, biz)
@@ -132,13 +146,82 @@ def update_store(store_id: int, body: StoreUpdate, request: Request, principal: 
     store = db.get(Store, store_id)
     if not store or store.business_id != biz.id:
         raise HTTPException(404, "Store not found")
-    for k, v in body.model_dump(exclude_none=True).items():
+    changes = body.model_dump(exclude_none=True)
+    if "city" in changes:
+        changes["city"] = check_municipality(db, changes["city"])
+    # A new name or location must be verified again before the store is public under it.
+    if any(k in changes and changes[k] != getattr(store, k) for k in VERIFIED_FIELDS) and store.review_status != "pending":
+        store.review_status, store.review_note = "pending", None
+    for k, v in changes.items():
         setattr(store, k, v)
     db.flush()
     emit_store_upserted(db, store, biz)
     audit(db, SERVICE, "store.updated", principal, "store", store.id, body.model_dump(exclude_none=True), client_ip(request))
     db.commit()
     return store
+
+
+VERIFIED_FIELDS = ("name", "address", "city", "barangay", "street")
+PHOTO_KINDS = ("profile", "cover", "interior", "other")
+MAX_STORE_PHOTOS = 12
+
+
+def _store_for(db: Session, principal: Principal, store_id: int, write: bool) -> Store:
+    store = db.get(Store, store_id)
+    ok = store and store.business_id == principal.business_id and (
+        principal.role == "owner" or (not write and store.id in (principal.store_ids or [])))
+    if not ok:
+        raise HTTPException(404, "Store not found")
+    return store
+
+
+@router.get("/business/stores/{store_id}/photos", response_model=list[StorePhotoOut])
+def store_photos(store_id: int, principal: Principal = Depends(require_roles("owner", "employee")),
+                 db: Session = Depends(get_db)):
+    return _store_for(db, principal, store_id, write=False).photos
+
+
+@router.post("/business/stores/{store_id}/photos", response_model=StorePhotoOut, status_code=201)
+async def upload_store_photo(store_id: int, request: Request, kind: str = Query(..., pattern="^(profile|cover|interior|other)$"),
+                             file: UploadFile = File(...), principal: Principal = Depends(owner_only),
+                             db: Session = Depends(get_db)):
+    """A photo of the actual store. It stays private until an admin checks that it shows this store."""
+    store = _store_for(db, principal, store_id, write=True)
+    if len([p for p in store.photos if p.status != "rejected"]) >= MAX_STORE_PHOTOS:
+        raise HTTPException(409, f"A store can have up to {MAX_STORE_PHOTOS} photos. Remove one first.")
+    photo = StorePhoto(store_id=store.id, kind=kind, url=await save_image(file, "stores"), uploaded_by=principal.user_id)
+    db.add(photo)
+    db.flush()
+    audit(db, SERVICE, "store.photo_uploaded", principal, "store", store.id, {"kind": kind, "photo_id": photo.id},
+          client_ip(request))
+    emit(db, "store_photo.submitted", {"store_id": store.id, "store_name": store.name, "business_id": store.business_id,
+                                       "kind": kind}, SERVICE)
+    db.commit()
+    db.refresh(photo)
+    return photo
+
+
+@router.delete("/business/stores/{store_id}/photos/{photo_id}", status_code=204)
+def delete_store_photo(store_id: int, photo_id: int, request: Request, principal: Principal = Depends(owner_only),
+                       db: Session = Depends(get_db)):
+    store = _store_for(db, principal, store_id, write=True)
+    photo = next((p for p in store.photos if p.id == photo_id), None)
+    if not photo:
+        raise HTTPException(404, "Photo not found")
+    if photo.kind == "cover" and store.cover_url == photo.url:
+        store.cover_url = None
+    store.photos.remove(photo)
+    db.flush()
+    emit_store_upserted(db, store, store.business)
+    audit(db, SERVICE, "store.photo_removed", principal, "store", store.id, {"photo_id": photo_id}, client_ip(request))
+    db.commit()
+
+
+@router.post("/business/stores/{store_id}/cover", response_model=StorePhotoOut, status_code=201)
+async def upload_store_cover(store_id: int, request: Request, file: UploadFile = File(...),
+                             principal: Principal = Depends(owner_only), db: Session = Depends(get_db)):
+    """Kept for older clients: same as uploading a photo of kind 'cover'."""
+    return await upload_store_photo(store_id, request, "cover", file, principal, db)
 
 
 # ---------- Employees ----------

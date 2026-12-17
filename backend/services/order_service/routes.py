@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from fastapi.encoders import jsonable_encoder
@@ -15,7 +16,7 @@ from shared.schemas import client_ip
 from shared.security import Principal, get_principal, require_internal, require_roles
 
 from . import logic
-from .models import Cart, CartItem, Order, OrderItem, Payment
+from .models import Cart, CartItem, Order, OrderItem, Payment, ProductReview
 
 router = APIRouter(tags=["orders"])
 internal = APIRouter(prefix="/internal", tags=["internal"], dependencies=[Depends(require_internal)])
@@ -39,7 +40,31 @@ class CheckoutIn(BaseModel):
     delivery_address: str | None = Field(default=None, max_length=500)
     contact_phone: str | None = Field(default=None, max_length=40)
     notes: str | None = Field(default=None, max_length=1000)
-    payment_method: str = Field(default="cash", pattern="^(cash|simulated_gcash|simulated_maya|simulated_card|simulated_ewallet)$")
+    payment_method: str = Field(default="cash",
+                                pattern="^(cash|simulated_gcash|simulated_maya|bank_transfer|simulated_card|simulated_ewallet)$")
+    # GCash / Maya / bank transfer: the customer's transaction reference, checked by the store before the order completes.
+    payment_reference: str | None = Field(default=None, max_length=64)
+    # Selected cart lines (cart checkboxes). Omitted = every line from this store.
+    item_ids: list[int] | None = Field(default=None, max_length=200)
+
+
+class PaymentRefIn(BaseModel):
+    reference: str = Field(min_length=4, max_length=64)
+
+
+class PaymentReviewIn(BaseModel):
+    action: str = Field(pattern="^(verify|reject)$")
+    note: str | None = Field(default=None, max_length=300)
+
+
+class ReviewIn(BaseModel):
+    order_item_id: int
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+class ReplyIn(BaseModel):
+    reply: str = Field(min_length=1, max_length=1000)
 
 
 class StatusIn(BaseModel):
@@ -87,25 +112,39 @@ def cart_view(cart: Cart) -> dict:
         if available:
             g["subtotal"] = round(g["subtotal"] + price * item.quantity, 2)
     return {"groups": list(groups.values()), "item_count": sum(i.quantity for i in cart.items),
-            "note": "Each store is checked out separately."}
+            "note": "One checkout creates a separate order for each store."}
+
+
+def allowed_for(o: Order) -> list[str]:
+    nxt = set(logic.TRANSITIONS.get(o.status, set()))
+    if o.fulfillment_type == "pickup":
+        nxt.discard("out_for_delivery")
+    elif o.status == "ready_for_pickup":
+        nxt.discard("completed")
+    return sorted(nxt)
 
 
 def order_out(o: Order, detail: bool = False) -> dict:
-    d = {"id": o.id, "order_number": o.order_number, "status": o.status, "status_label": logic.LABELS[o.status],
+    d = {"id": o.id, "order_number": o.order_number, "status": o.status,
+         "status_label": logic.label(o.status, o.fulfillment_type),
          "reservation_status": o.reservation_status, "store_id": o.store_id, "store_name": o.store_name,
          "business_id": o.business_id, "customer_name": o.customer_name, "customer_phone": o.customer_phone,
          "fulfillment_type": o.fulfillment_type, "subtotal": float(o.subtotal), "delivery_fee": float(o.delivery_fee),
          "total": float(o.total), "item_count": sum(i.quantity for i in o.items), "status_reason": o.status_reason,
          "created_at": o.created_at, "updated_at": o.updated_at, "completed_at": o.completed_at,
-         "payment": {"method": o.payment.method, "status": o.payment.status} if o.payment else None}
+         "payment": {"method": o.payment.method, "status": o.payment.status, "reference": o.payment.reference}
+         if o.payment else None,
+         "can_cancel": o.status in logic.CUSTOMER_CANCELLABLE,
+         "can_confirm_received": o.status in logic.CUSTOMER_RECEIVABLE[o.fulfillment_type] and (
+             not o.payment or o.payment.method == "cash" or o.payment.status in logic.PAID)}
     if detail:
         d.update(delivery_address=o.delivery_address, notes=o.notes,
                  items=[{"id": i.id, "store_product_id": i.store_product_id, "product_name": i.product_name, "sku": i.sku,
                          "unit_price": float(i.unit_price), "quantity": i.quantity, "line_total": float(i.line_total)}
                         for i in o.items],
-                 history=[{"status": h.status, "label": logic.LABELS[h.status], "note": h.note,
+                 history=[{"status": h.status, "label": logic.label(h.status, o.fulfillment_type), "note": h.note,
                            "created_at": h.created_at} for h in o.history],
-                 allowed_transitions=sorted(logic.TRANSITIONS.get(o.status, set())))
+                 allowed_transitions=allowed_for(o))
     return d
 
 
@@ -187,7 +226,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
         if replay is not None:
             return replay
     c = get_cart(db, principal.user_id)
-    lines = [i for i in c.items if i.store_id == body.store_id]
+    lines = [i for i in c.items if i.store_id == body.store_id and (body.item_ids is None or i.id in body.item_ids)]
     if not lines:
         raise HTTPException(422, "No cart items from this store. One checkout may contain products from one store only.")
     info = lookup_listings([i.store_product_id for i in lines])
@@ -218,9 +257,13 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
         price = Decimal(li["price"])
         order.items.append(OrderItem(store_product_id=i.store_product_id, product_name=li["name"], sku=li["sku"],
                                      unit_price=price, quantity=i.quantity, line_total=price * i.quantity))
+    # Payments are never marked as received at checkout: cash is collected on delivery, and an e-wallet or
+    # bank payment waits for the store to check the customer's reference number.
+    ref = (body.payment_reference or "").strip() or None
     order.payment = Payment(method=body.payment_method, amount=order.total,
-                            status="simulated_paid" if body.payment_method != "cash" else "unpaid",
-                            reference=f"SIM-{order.order_number}" if body.payment_method != "cash" else None)
+                            status="unpaid" if body.payment_method == "cash"
+                            else ("pending_verification" if ref else "awaiting_payment"),
+                            reference=ref if body.payment_method != "cash" else None)
     db.add(order)
     try:
         db.flush()
@@ -252,8 +295,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
     if reason:
         order.reservation_status = "failed"
         logic.record_status(db, order, "rejected", f"Stock reservation failed: {reason}", None)
-        if order.payment.status == "simulated_paid":
-            order.payment.status = "void"
+        order.payment.status = "void"
     db.flush()
     emit(db, "order.created", logic.order_event_payload(order), logic.SERVICE)
     audit(db, logic.SERVICE, "order.placed" if not reason else "order.reservation_failed", principal, "order", order.id,
@@ -313,7 +355,14 @@ def load_order(db: Session, principal: Principal, order_id: int) -> Order:
 
 @router.get("/orders/{order_id}")
 def get_order(order_id: int, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    return order_out(load_order(db, principal, order_id), detail=True)
+    d = order_out(load_order(db, principal, order_id), detail=True)
+    try:  # current product photos for the item list; the order itself never depends on the catalog
+        info = lookup_listings([i["store_product_id"] for i in d["items"]])
+    except HTTPException:
+        info = {}
+    for i in d["items"]:
+        i["image_url"] = (info.get(str(i["store_product_id"])) or {}).get("image_url")
+    return d
 
 
 @router.post("/orders/{order_id}/cancel")
@@ -326,6 +375,123 @@ def cancel_order(order_id: int, body: CancelIn, request: Request, principal: Pri
     audit(db, logic.SERVICE, "order.cancelled", principal, "order", o.id, {"reason": body.reason}, client_ip(request))
     db.commit()
     return order_out(o, detail=True)
+
+
+@router.post("/orders/{order_id}/received")
+def confirm_received(order_id: int, request: Request, principal: Principal = Depends(customer_only),
+                     db: Session = Depends(get_db)):
+    """The customer confirms they have the order: it becomes Completed (Delivered)."""
+    o = load_order(db, principal, order_id)
+    if o.status not in logic.CUSTOMER_RECEIVABLE[o.fulfillment_type]:
+        raise HTTPException(409, "You can confirm receipt once the order is out for delivery or ready for pickup.")
+    logic.transition(db, o, "completed", "Received by customer", principal.user_id)
+    audit(db, logic.SERVICE, "order.received", principal, "order", o.id, ip=client_ip(request))
+    db.commit()
+    return order_out(o, detail=True)
+
+
+@router.post("/orders/{order_id}/payment-reference")
+def submit_payment_reference(order_id: int, body: PaymentRefIn, request: Request,
+                             principal: Principal = Depends(customer_only), db: Session = Depends(get_db)):
+    o = load_order(db, principal, order_id)
+    if not o.payment or o.payment.method == "cash":
+        raise HTTPException(409, "This order is paid in cash")
+    if o.payment.status not in ("awaiting_payment", "pending_verification", "payment_rejected"):
+        raise HTTPException(409, "This payment can no longer be changed")
+    o.payment.reference = body.reference.strip()
+    o.payment.status = "pending_verification"
+    emit(db, "payment.submitted", {**logic.order_event_payload(o), "method": o.payment.method}, logic.SERVICE)
+    audit(db, logic.SERVICE, "payment.reference_submitted", principal, "order", o.id, ip=client_ip(request))
+    db.commit()
+    return order_out(o, detail=True)
+
+
+@router.get("/orders/{order_id}/reviews")
+def order_reviews(order_id: int, principal: Principal = Depends(customer_only), db: Session = Depends(get_db)):
+    o = load_order(db, principal, order_id)
+    rows = db.scalars(select(ProductReview).where(ProductReview.order_id == o.id)).all()
+    return {str(r.order_item_id): review_out(r) for r in rows}
+
+
+def review_out(r: ProductReview) -> dict:
+    first = r.customer_name.split()[0] if r.customer_name else "Customer"
+    return {"id": r.id, "order_item_id": r.order_item_id, "store_product_id": r.store_product_id, "store_id": r.store_id,
+            "rating": r.rating, "comment": r.comment, "seller_reply": r.seller_reply,
+            # Only a first name and initial are shown publicly.
+            "customer_name": first + (f" {r.customer_name.split()[-1][0]}." if len(r.customer_name.split()) > 1 else ""),
+            "created_at": r.created_at, "updated_at": r.updated_at}
+
+
+def _emit_rating(db: Session, store_product_id: int) -> None:
+    avg, n = db.execute(select(func.avg(ProductReview.rating), func.count())
+                        .where(ProductReview.store_product_id == store_product_id)).one()
+    emit(db, "review.changed", {"store_product_id": store_product_id, "rating_avg": float(avg) if avg else None,
+                                "rating_count": n}, logic.SERVICE)
+
+
+@router.post("/orders/{order_id}/reviews")
+def write_review(order_id: int, body: ReviewIn, request: Request, principal: Principal = Depends(customer_only),
+                 db: Session = Depends(get_db)):
+    """Verified reviews only: the customer must have received this item in a completed order."""
+    o = load_order(db, principal, order_id)
+    if o.status != "completed":
+        raise HTTPException(409, "You can rate items after the order is completed")
+    item = next((i for i in o.items if i.id == body.order_item_id), None)
+    if not item:
+        raise HTTPException(404, "Item not found in this order")
+    r = db.scalar(select(ProductReview).where(ProductReview.order_item_id == item.id))
+    if r is None:
+        r = ProductReview(order_id=o.id, order_item_id=item.id, store_product_id=item.store_product_id,
+                          store_id=o.store_id, customer_user_id=principal.user_id, customer_name=principal.name,
+                          rating=body.rating, comment=body.comment)
+        db.add(r)
+    else:
+        r.rating, r.comment = body.rating, body.comment
+    db.flush()
+    _emit_rating(db, item.store_product_id)
+    emit(db, "review.created", {"store_id": o.store_id, "business_id": o.business_id, "rating": body.rating,
+                                "product_name": item.product_name, "order_id": o.id}, logic.SERVICE)
+    audit(db, logic.SERVICE, "review.saved", principal, "review", r.id, {"rating": body.rating}, client_ip(request))
+    db.commit()
+    return review_out(r)
+
+
+@router.get("/reviews/mine")
+def my_reviews(principal: Principal = Depends(customer_only), db: Session = Depends(get_db)):
+    rows = db.execute(select(ProductReview, OrderItem.product_name, Order.store_name)
+                      .join(OrderItem, OrderItem.id == ProductReview.order_item_id)
+                      .join(Order, Order.id == ProductReview.order_id)
+                      .where(ProductReview.customer_user_id == principal.user_id)
+                      .order_by(ProductReview.id.desc())).all()
+    return [{**review_out(r), "product_name": name, "store_name": store, "order_id": r.order_id} for r, name, store in rows]
+
+
+def _review_summary(rows) -> dict:
+    dist = {str(k): 0 for k in range(1, 6)}
+    for r in rows:
+        dist[str(r)] += 1
+    n = sum(dist.values())
+    return {"count": n, "average": round(sum(int(k) * v for k, v in dist.items()) / n, 2) if n else None,
+            "distribution": dist}
+
+
+@router.get("/listings/{store_product_id}/reviews")
+def listing_reviews(store_product_id: int, page: int = Query(1, ge=1), db: Session = Depends(get_db)):
+    ratings = db.scalars(select(ProductReview.rating).where(ProductReview.store_product_id == store_product_id)).all()
+    rows = db.scalars(select(ProductReview).where(ProductReview.store_product_id == store_product_id)
+                      .order_by(ProductReview.id.desc()).offset((page - 1) * 10).limit(10)).all()
+    return {"summary": _review_summary(ratings), "items": [review_out(r) for r in rows], "page": page}
+
+
+@router.get("/stores/{store_id}/reviews")
+def store_reviews(store_id: int, page: int = Query(1, ge=1), db: Session = Depends(get_db)):
+    ratings = db.scalars(select(ProductReview.rating).where(ProductReview.store_id == store_id)).all()
+    rows = db.execute(select(ProductReview, OrderItem.product_name)
+                      .join(OrderItem, OrderItem.id == ProductReview.order_item_id)
+                      .where(ProductReview.store_id == store_id)
+                      .order_by(ProductReview.id.desc()).offset((page - 1) * 10).limit(10)).all()
+    return {"summary": _review_summary(ratings),
+            "items": [{**review_out(r), "product_name": name} for r, name in rows], "page": page}
 
 
 # ---------------------------------------------------------------- store staff
@@ -364,8 +530,132 @@ def update_status(order_id: int, body: StatusIn, request: Request, principal: Pr
     return order_out(o, detail=True)
 
 
+@router.post("/manage/orders/{order_id}/payment")
+def review_payment(order_id: int, body: PaymentReviewIn, request: Request, principal: Principal = Depends(staff),
+                   db: Session = Depends(get_db)):
+    """Store staff check the customer's GCash / Maya / bank reference against their own account."""
+    o = load_order(db, principal, order_id)
+    if principal.role == "admin":
+        raise HTTPException(403, "Only the store can verify its own payments")
+    if not o.payment or o.payment.method == "cash":
+        raise HTTPException(409, "Cash payments are collected on delivery or pickup")
+    if o.payment.status != "pending_verification":
+        raise HTTPException(409, "There is no submitted payment to check")
+    o.payment.status = "paid" if body.action == "verify" else "payment_rejected"
+    note = "Payment verified" if body.action == "verify" else f"Payment not found: {body.note or 'please check the reference'}"
+    o.history.append(logic.OrderStatusHistory(order_id=o.id, status=o.status, note=note, actor_user_id=principal.user_id,
+                                              created_at=logic.now()))
+    emit(db, "payment.reviewed", {**logic.order_event_payload(o), "payment_status": o.payment.status, "note": body.note},
+         logic.SERVICE)
+    audit(db, logic.SERVICE, f"payment.{body.action}", principal, "order", o.id, {"note": body.note}, client_ip(request))
+    db.commit()
+    return order_out(o, detail=True)
+
+
+@router.get("/manage/reviews")
+def manage_reviews(store_id: int | None = None, principal: Principal = Depends(staff), db: Session = Depends(get_db)):
+    stmt = (select(ProductReview, OrderItem.product_name, Order.store_name, Order.business_id)
+            .join(OrderItem, OrderItem.id == ProductReview.order_item_id).join(Order, Order.id == ProductReview.order_id))
+    if principal.role == "owner":
+        stmt = stmt.where(Order.business_id == principal.business_id)
+    elif principal.role == "employee":
+        stmt = stmt.where(Order.store_id.in_(principal.store_ids or [-1]))
+    if store_id:
+        stmt = stmt.where(ProductReview.store_id == store_id)
+    rows = db.execute(stmt.order_by(ProductReview.id.desc()).limit(200)).all()
+    return [{**review_out(r), "product_name": n, "store_name": sn} for r, n, sn, _ in rows]
+
+
+@router.post("/manage/reviews/{review_id}/reply")
+def reply_review(review_id: int, body: ReplyIn, request: Request, principal: Principal = Depends(require_roles("owner", "employee")),
+                 db: Session = Depends(get_db)):
+    r = db.get(ProductReview, review_id)
+    o = db.get(Order, r.order_id) if r else None
+    if not r or not principal.can_access_store(o.store_id, o.business_id):
+        raise HTTPException(404, "Review not found")
+    r.seller_reply = body.reply.strip()
+    emit(db, "review.replied", {"customer_user_id": r.customer_user_id, "store_name": o.store_name, "order_id": o.id},
+         logic.SERVICE)
+    audit(db, logic.SERVICE, "review.replied", principal, "review", r.id, ip=client_ip(request))
+    db.commit()
+    return review_out(r)
+
+
 # ---------------------------------------------------------------- internal
 @internal.get("/stats")
 def stats(db: Session = Depends(get_db)):
     by_status = dict(db.execute(select(Order.status, func.count()).group_by(Order.status)).all())
     return {"total_orders": sum(by_status.values()), "by_status": by_status}
+
+
+@router.get("/trending")
+def trending(days: int = Query(14, ge=1, le=90), limit: int = Query(24, ge=1, le=60), db: Session = Depends(get_db)):
+    """Most-bought listings in the last N days (real order lines, cancelled and rejected orders excluded)."""
+    since = logic.now() - timedelta(days=days)
+    rows = db.execute(select(OrderItem.store_product_id, func.sum(OrderItem.quantity).label("qty"))
+                      .join(Order, Order.id == OrderItem.order_id)
+                      .where(Order.created_at >= since, Order.status.not_in(("cancelled", "rejected")))
+                      .group_by(OrderItem.store_product_id).order_by(func.sum(OrderItem.quantity).desc()).limit(limit)).all()
+    return [{"store_product_id": sp, "quantity": int(q)} for sp, q in rows]
+
+
+# ---------------------------------------------------------------- reports (admin: marketplace, owner: own business)
+REPORT_KINDS = ("sales", "stores", "customers", "products", "orders", "payments")
+
+
+@router.get("/manage/reports")
+def reports(kind: str = Query("sales", pattern="^(" + "|".join(REPORT_KINDS) + ")$"),
+            days: int = Query(30, ge=1, le=3660), group: str = Query("day", pattern="^(day|week|month|year)$"),
+            store_id: int | None = None, principal: Principal = Depends(require_roles("admin", "owner")),
+            db: Session = Depends(get_db)):
+    """Tabular reports from real order records. Revenue counts completed orders only."""
+    since = logic.now() - timedelta(days=days)
+    scope = [Order.created_at >= since]
+    if principal.role == "owner":
+        scope.append(Order.business_id == principal.business_id)  # a seller only ever sees their own business
+    if store_id:
+        scope.append(Order.store_id == store_id)
+    done = Order.status == "completed"
+    revenue = func.coalesce(func.sum(Order.total).filter(done), 0)
+
+    if kind == "sales":
+        period = func.date_trunc(group, Order.created_at)
+        rows = db.execute(select(period.label("p"), func.count(), func.count().filter(done), revenue,
+                                 func.count().filter(Order.status.in_(("cancelled", "rejected"))))
+                          .where(*scope).group_by(period).order_by(period.desc())).all()
+        fmt = {"day": "%Y-%m-%d", "week": "Week of %Y-%m-%d", "month": "%B %Y", "year": "%Y"}[group]
+        return {"title": f"Sales by {group}", "columns": ["Period", "Orders", "Completed", "Cancelled / rejected", "Revenue (PHP)"],
+                "rows": [[p.strftime(fmt), n, c, x, float(r)] for p, n, c, r, x in rows]}
+    if kind == "stores":
+        rows = db.execute(select(Order.store_name, func.count(), func.count().filter(done),
+                                 func.count().filter(Order.status.in_(("cancelled", "rejected"))), revenue)
+                          .where(*scope).group_by(Order.store_name).order_by(revenue.desc())).all()
+        return {"title": "Seller performance", "columns": ["Store", "Orders", "Completed", "Cancelled / rejected", "Completion rate", "Revenue (PHP)"],
+                "rows": [[s, n, c, x, f"{(c / n * 100):.0f}%" if n else "–", float(r)] for s, n, c, x, r in rows]}
+    if kind == "customers":
+        rows = db.execute(select(Order.customer_name, func.count(), func.count().filter(done), revenue, func.max(Order.created_at))
+                          .where(*scope).group_by(Order.customer_user_id, Order.customer_name).order_by(revenue.desc()).limit(500)).all()
+        return {"title": "Customer activity", "columns": ["Customer", "Orders", "Completed", "Spent (PHP)", "Last order"],
+                "rows": [[n, o, c, float(r), last.strftime("%Y-%m-%d %H:%M")] for n, o, c, r, last in rows]}
+    if kind == "products":
+        units = func.sum(OrderItem.quantity)
+        rows = db.execute(select(OrderItem.product_name, Order.store_name, units, func.sum(OrderItem.line_total))
+                          .join(Order, Order.id == OrderItem.order_id).where(*scope, done)
+                          .group_by(OrderItem.product_name, Order.store_name).order_by(units.desc()).limit(500)).all()
+        return {"title": "Product performance (completed orders)", "columns": ["Product", "Store", "Units sold", "Revenue (PHP)"],
+                "rows": [[p, s, int(u), float(r)] for p, s, u, r in rows]}
+    # Plain column selects: loading Order entities would also pull every item and history row (selectin).
+    if kind == "orders":
+        rows = db.execute(select(Order.order_number, Order.created_at, Order.store_name, Order.customer_name,
+                                 Order.fulfillment_type, Order.status, Payment.method, Order.total)
+                          .outerjoin(Payment, Payment.order_id == Order.id).where(*scope)
+                          .order_by(Order.id.desc()).limit(2000)).all()
+        return {"title": "Order statistics", "columns": ["Order", "Date", "Store", "Customer", "Type", "Status", "Payment", "Total (PHP)"],
+                "rows": [[n, c.strftime("%Y-%m-%d %H:%M"), st, cu, f, logic.label(s, f), m or "", float(t)]
+                         for n, c, st, cu, f, s, m, t in rows]}
+    rows = db.execute(select(Order.order_number, Order.created_at, Order.store_name, Payment.method, Payment.status,
+                             Payment.reference, Payment.amount)
+                      .join(Payment, Payment.order_id == Order.id).where(*scope)
+                      .order_by(Order.id.desc()).limit(2000)).all()
+    return {"title": "Payment transactions", "columns": ["Order", "Date", "Store", "Method", "Status", "Reference", "Amount (PHP)"],
+            "rows": [[n, c.strftime("%Y-%m-%d %H:%M"), st, m, ps, ref or "", float(amt)] for n, c, st, m, ps, ref, amt in rows]}

@@ -39,6 +39,8 @@ class SearchCriteria:
     min_price: float | None = None
     max_price: float | None = None
     in_stock_only: bool = False
+    on_sale: bool = False
+    has_video: bool = False
 
 
 @dataclass
@@ -95,7 +97,8 @@ _ENGINE = None
 
 STORE_SQL = """
 SELECT sp.id, sp.store_id, sp.price, sp.sku, sp.description, sp.image_url, sp.available_quantity,
-       sp.low_stock_threshold, sp.inventory_updated_at, sp.updated_at,
+       sp.low_stock_threshold, sp.inventory_updated_at, sp.updated_at, sp.created_at,
+       sp.compare_at_price, sp.sold_count, sp.rating_avg, sp.rating_count, sp.video_url,
        p.id AS product_id, p.name, COALESCE(p.brand, '') AS brand, p.unit,
        c.id AS category_id, c.name AS category,
        sd.name AS store_name, sd.city, sd.address, sd.business_id
@@ -103,11 +106,13 @@ FROM catalog.store_products sp
 JOIN catalog.products p ON p.id = sp.product_id
 JOIN catalog.categories c ON c.id = p.category_id
 JOIN catalog.store_directory sd ON sd.store_id = sp.store_id
-WHERE sp.store_id = :store_id AND sp.status = 'active'
+WHERE sp.store_id = :store_id AND sp.status = 'active' AND sp.review_status = 'approved'
   AND (CAST(:category_id AS BIGINT) IS NULL OR p.category_id = :category_id)
   AND (CAST(:min_price AS NUMERIC) IS NULL OR sp.price >= :min_price)
   AND (CAST(:max_price AS NUMERIC) IS NULL OR sp.price <= :max_price)
   AND (NOT :in_stock_only OR sp.available_quantity > 0)
+  AND (NOT :on_sale OR sp.compare_at_price > sp.price)
+  AND (NOT :has_video OR sp.video_url IS NOT NULL)
 """
 
 
@@ -132,6 +137,7 @@ def search_store(store_id: int, criteria: SearchCriteria) -> StoreResult:
         rows = conn.execute(text(STORE_SQL), {
             "store_id": store_id, "category_id": criteria.category_id, "min_price": criteria.min_price,
             "max_price": criteria.max_price, "in_stock_only": criteria.in_stock_only,
+            "on_sale": criteria.on_sale, "has_video": criteria.has_video,
         }).mappings().all()
     t1 = time.perf_counter()
     q_norm = " ".join(tokenize(criteria.q))
@@ -150,7 +156,8 @@ def search_store(store_id: int, criteria: SearchCriteria) -> StoreResult:
                 "available_quantity": qty,
                 "stock_status": "out_of_stock" if qty <= 0 else ("low_stock" if qty <= r["low_stock_threshold"] else "in_stock"),
                 "inventory_updated_at": r["inventory_updated_at"].isoformat() if r["inventory_updated_at"] else None,
-                "updated_at": r["updated_at"].isoformat(), "score": round(score, 4),
+                "updated_at": r["updated_at"].isoformat(), "created_at": r["created_at"].isoformat(),
+                "score": round(score, 4), **commerce_fields(r),
             })
     t2 = time.perf_counter()
     return StoreResult(store_id=store_id, hits=hits, scanned=len(rows), db_ms=(t1 - t0) * 1000,
@@ -237,13 +244,28 @@ def _aggregate(mode: str, workers: int, results: list[StoreResult], t0: float) -
                      worker_pids=[r.pid for r in results], hits=hits)
 
 
+def commerce_fields(r) -> dict:
+    """Discount, real sales and rating fields shared by search hits and listing cards."""
+    price, was = float(r["price"]), r["compare_at_price"]
+    was = float(was) if was is not None and float(was) > price else None
+    return {"compare_at_price": was, "discount_pct": round((was - price) / was * 100) if was else None,
+            "sold_count": r["sold_count"], "rating_avg": float(r["rating_avg"]) if r["rating_avg"] is not None else None,
+            "rating_count": r["rating_count"], "video_url": r["video_url"]}
+
+
 def sort_hits(hits: list[dict], sort: str) -> list[dict]:
+    if sort == "best_selling":
+        return sorted(hits, key=lambda h: (-h["sold_count"], -h["score"]))
+    if sort == "top_rated":
+        return sorted(hits, key=lambda h: (-(h["rating_avg"] or 0), -h["rating_count"], -h["sold_count"]))
+    if sort == "discount":
+        return sorted(hits, key=lambda h: (-(h["discount_pct"] or 0), h["price"]))
     if sort == "price_asc":
         return sorted(hits, key=lambda h: (h["price"], -h["score"]))
     if sort == "price_desc":
         return sorted(hits, key=lambda h: (-h["price"], -h["score"]))
     if sort == "newest":
-        return sorted(hits, key=lambda h: h["updated_at"], reverse=True)
+        return sorted(hits, key=lambda h: h["created_at"], reverse=True)
     if sort == "availability":
         return sorted(hits, key=lambda h: (-h["available_quantity"], h["price"]))
     return sorted(hits, key=lambda h: (-h["score"], h["price"], h["listing_id"]))  # relevance

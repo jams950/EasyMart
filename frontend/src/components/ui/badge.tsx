@@ -21,12 +21,16 @@ const STATUS_TONES: Record<string, Tone> = {
   pending: "blue", confirmed: "blue", preparing: "violet", ready_for_pickup: "amber", out_for_delivery: "amber",
   completed: "green", cancelled: "red", rejected: "red",
   approved: "green", suspended: "red", active: "green", inactive: "gray", trial: "blue", past_due: "amber",
-  disabled: "gray", in_stock: "green", low_stock: "amber", out_of_stock: "red", archived: "gray",
+  disabled: "gray", in_stock: "green", low_stock: "amber", out_of_stock: "red", unavailable: "gray", archived: "gray",
+  changes_requested: "amber",
   reserved: "blue", released: "gray", committed: "green", expired: "gray", failed: "red",
   simulated_paid: "green", unpaid: "amber", refunded_simulated: "gray", void: "gray",
+  paid: "green", awaiting_payment: "amber", pending_verification: "violet", payment_rejected: "red", refund_pending: "amber",
 };
 
-const LABELS: Record<string, string> = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock", simulated_paid: "Paid (simulated)", refunded_simulated: "Refunded (simulated)" };
+const LABELS: Record<string, string> = { in_stock: "Available", low_stock: "Low stock", out_of_stock: "Out of stock", unavailable: "Temporarily unavailable", changes_requested: "New photo needed", simulated_paid: "Paid (simulated)", refunded_simulated: "Refunded (simulated)",
+  paid: "Paid", awaiting_payment: "Awaiting payment", pending_verification: "Checking payment", payment_rejected: "Payment not found",
+  refund_pending: "Refund due", unpaid: "Pay on delivery" };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const tone = STATUS_TONES[status] ?? "gray";
