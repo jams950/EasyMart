@@ -73,7 +73,7 @@ export function AnalyticsPage() {
               <CartesianGrid stroke="rgb(148 163 184 / 0.25)" horizontal={false} /><XAxis type="number" tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
               <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v: number, k) => (k === "revenue" ? formatPeso(v) : `${v} units`)} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} />
-              <Bar dataKey="units" fill="#3B82F6" radius={[0, 4, 4, 0]} barSize={16} /></BarChart></ResponsiveContainer>
+              <Bar dataKey="units" fill="#059669" radius={[0, 4, 4, 0]} barSize={16} /></BarChart></ResponsiveContainer>
           ) : <EmptyState icon={Package} title="No sales in this period" />}</CardContent></Card>
         <Card><CardHeader><CardTitle>Order status</CardTitle></CardHeader>
           <CardContent className="flex h-80 items-center gap-4">{data?.status_breakdown.length ? (<>
@@ -265,7 +265,7 @@ function StorePhotosManager({ store, canEdit }: { store: Store; canEdit: boolean
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
               <img src={preview} alt="Preview of the photo to upload" className="h-28 w-44 rounded-lg object-cover ring-1 ring-slate-200" />
               <div className="flex-1 space-y-2">
-                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-cyan-600" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-emerald-600" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
                   This is a real, current photo of {store.name}, taken at our location. It is not from the internet or of another business.</label>
                 <Button size="sm" loading={up.isPending} disabled={!confirm} onClick={() => up.mutate()}><Upload />Send for verification</Button>
               </div>
@@ -285,7 +285,7 @@ function StoreReviewNotice({ s }: { s: Store }) {
   return (
     <div className={cn("mt-3 flex gap-2 rounded-lg p-3 text-sm", pending ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800")}>
       {pending ? <Clock className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
-      <p>{pending ? "Waiting for StockSync to verify this store's details and location. It is hidden from customers until then."
+      <p>{pending ? "Waiting for EasyMart to verify this store's details and location. It is hidden from customers until then."
         : <>Store details not accepted: {s.review_note ?? "please check your details"}. Edit the store to correct them; it is checked again automatically.</>}</p>
     </div>
   );
@@ -304,16 +304,16 @@ export function StoreProfilePage() {
   const save = useMutation({
     mutationFn: () => { const body = { name: f.name, address: f.address, city: f.city, barangay: String(f.barangay).trim(), street: String(f.street).trim(), phone: f.phone || null, opening_hours: f.opening_hours || null, offers_delivery: !!f.offers_delivery, offers_pickup: !!f.offers_pickup, ...(editing !== "new" ? { status: f.status } : {}) };
       return editing === "new" ? post(identity("/business/stores"), body) : patch(identity(`/business/stores/${(editing as Store).id}`), body); },
-    onSuccess: async () => { qc.invalidateQueries({ queryKey: ["my-stores"] }); if (editing === "new") await refresh(); setEditing(null); toast.success(editing === "new" ? "Store added. StockSync will verify it before customers can see it." : "Store saved"); },
+    onSuccess: async () => { qc.invalidateQueries({ queryKey: ["my-stores"] }); if (editing === "new") await refresh(); setEditing(null); toast.success(editing === "new" ? "Store added. EasyMart will verify it before customers can see it." : "Store saved"); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
     <div>
       <PageHeader title="Store Profile" description="Store details and photos shown to customers in the marketplace." actions={owner && <Button variant="accent" onClick={() => open("new")}><Plus />Add store</Button>} />
-      <Card className="mb-5 flex gap-3 border-sky-200 bg-sky-soft p-4 text-sm text-heading">
+      <Card className="mb-5 flex gap-3 border-emerald-200 bg-sky-soft p-4 text-sm text-heading">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div><p className="font-semibold">Show customers your real store</p>
-          <p className="mt-0.5 text-slate-600">StockSync lists only verified businesses located in Biliran Province. Upload photos of your actual store (storefront with signage, inside, shelves). Photos from the internet, stock photos or another business's photos are rejected. An admin checks each photo and your address before they appear to customers.</p></div>
+          <p className="mt-0.5 text-slate-600">EasyMart lists only verified businesses located in Biliran Province. Upload photos of your actual store (storefront with signage, inside, shelves). Photos from the internet, stock photos or another business's photos are rejected. An admin checks each photo and your address before they appear to customers.</p></div>
       </Card>
       {isLoading ? <Skeleton className="h-48 rounded-xl" /> : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -337,7 +337,7 @@ export function StoreProfilePage() {
         </div>
       )}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={editing === "new" ? "Add a store" : "Edit store"}
-        description={editing === "new" ? "The store must be physically located in Biliran Province. StockSync verifies it before customers can see it. Multi-store management requires the Business Pro plan."
+        description={editing === "new" ? "The store must be physically located in Biliran Province. EasyMart verifies it before customers can see it. Multi-store management requires the Business Pro plan."
           : "Changing the name or location sends the store back for verification; it is hidden until checked."} wide
         footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} disabled={missing.length > 0} onClick={() => save.mutate()}>Save</Button></>}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -374,7 +374,7 @@ export function BusinessSettingsPage() {
       {isLoading ? <Skeleton className="h-64 rounded-xl" /> : biz && (
         <Card><CardHeader><div><CardTitle>Business profile</CardTitle><CardDescription>Category: {biz.category}</CardDescription></div><StatusBadge status={biz.status} /></CardHeader>
           <CardContent>
-            {biz.status_reason && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Note from StockSync: {biz.status_reason}</p>}
+            {biz.status_reason && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Note from EasyMart: {biz.status_reason}</p>}
             <div className="mb-6 flex items-center gap-4">
               <span className="grid h-16 w-16 place-items-center overflow-hidden rounded-2xl bg-navy font-display text-2xl font-bold text-white">{biz.logo_url ? <img src={biz.logo_url} alt="" className="h-full w-full object-cover" /> : biz.name[0]}</span>
               <label className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50">{logo.isPending ? "Uploading…" : "Change logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => e.target.files?.[0] && logo.mutate(e.target.files[0])} /></label>

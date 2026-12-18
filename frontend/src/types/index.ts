@@ -184,7 +184,9 @@ export interface Order {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
-  payment: { method: string; status: string; reference?: string | null } | null;
+  payment: { method: string; status: string; reference?: string | null; amount?: number; verified?: boolean; updated_at?: string } | null;
+  /** Every payment status change, oldest first (order detail only). */
+  payment_history?: PaymentEvent[];
   can_cancel?: boolean;
   can_confirm_received?: boolean;
   delivery_address?: string | null;
@@ -192,6 +194,16 @@ export interface Order {
   items?: { id: number; store_product_id: number; product_name: string; sku: string; unit_price: number; quantity: number; line_total: number; image_url?: string | null }[];
   history?: { status: OrderStatus; label: string; note: string | null; created_at: string }[];
   allowed_transitions?: OrderStatus[];
+}
+
+export interface PaymentEvent {
+  from_status: string | null;
+  to_status: string;
+  reference: string | null;
+  amount: number;
+  note: string | null;
+  actor_role: "customer" | "owner" | "employee" | "system";
+  created_at: string;
 }
 
 export interface InventoryItem {

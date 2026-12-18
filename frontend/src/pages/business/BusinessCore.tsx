@@ -21,6 +21,7 @@ import { PhotoNotice, photoSource } from "@/components/shop";
 import { OrderTimeline } from "@/pages/customer/CustomerPages";
 import { cn, formatDate, formatNumber, formatPeso, timeAgo, titleCase } from "@/utils/format";
 import { paymentLabel } from "@/utils/format";
+import { PaymentHistory } from "@/components/PaymentHistory";
 import { productTitle } from "@/utils/format";
 
 export function useBase() { const { me } = useAuth(); return me?.user.role === "employee" ? "/staff" : me?.user.role === "admin" ? "/admin" : "/business"; }
@@ -134,7 +135,7 @@ function PeriodChart({ data }: { data: { label: string; revenue: number; orders:
         <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} minTickGap={12} />
         <YAxis tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} tick={{ fontSize: 11, fill: "#94A3B8" }} axisLine={false} tickLine={false} width={48} />
         <Tooltip cursor={{ fill: "rgb(148 163 184 / 0.12)" }} formatter={(v: number, k) => (k === "revenue" ? [formatPeso(v), "Revenue"] : [v, "Orders"])} contentStyle={{ background: "rgb(var(--c-card))", color: "rgb(var(--c-ink))", border: "1px solid rgb(var(--c-slate-200))", borderRadius: 10, fontSize: 12 }} />
-        <Bar dataKey="revenue" fill="#16B8D4" radius={[4, 4, 0, 0]} maxBarSize={36} />
+        <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} maxBarSize={36} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -273,7 +274,7 @@ export function ProductFormPage() {
       return listing;
     },
     onSuccess: (l) => { qc.invalidateQueries({ queryKey: ["listings"] }); qc.invalidateQueries({ queryKey: ["listing-manage", id] });
-      toast.success(l.review_status === "pending" ? "Saved and sent to StockSync for verification. Customers see it once approved." : editing ? "Product updated" : "Product created and stock initialized");
+      toast.success(l.review_status === "pending" ? "Saved and sent to EasyMart for verification. Customers see it once approved." : editing ? "Product updated" : "Product created and stock initialized");
       nav("/business/products"); },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -293,14 +294,14 @@ export function ProductFormPage() {
         <div className={cn("mb-5 flex flex-wrap items-start gap-3 rounded-xl p-4 text-sm", rs === "pending" ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800")}>
           {rs === "pending" ? <Clock className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{rs === "pending" ? "Waiting for verification" : rs === "changes_requested" ? "StockSync asked for a new photo" : "Not approved"}</p>
+            <p className="font-semibold">{rs === "pending" ? "Waiting for verification" : rs === "changes_requested" ? "EasyMart asked for a new photo" : "Not approved"}</p>
             <p className="mt-0.5">{rs === "pending" ? "Customers will see this product once an admin checks its photo, brand and variant." : existing.data?.review_note}</p>
             {rs !== "pending" && <p className="mt-1 text-xs">Fix it below and save (a new photo is sent for checking automatically), or send it back if you already corrected it.</p>}
           </div>
           {rs !== "pending" && <Button type="button" size="sm" variant="outline" loading={resubmit.isPending} onClick={() => resubmit.mutate()}>Send for verification</Button>}
         </div>
       )}
-      <Card className="mb-5 flex gap-3 border-sky-200 bg-sky-soft p-4 text-sm text-heading">
+      <Card className="mb-5 flex gap-3 border-emerald-200 bg-sky-soft p-4 text-sm text-heading">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <p className="text-slate-700"><b className="text-heading">Use photos of the actual product you sell.</b> The photo must show the same brand, flavour or variant, size and current packaging as the listing (e.g. Lucky Me Pancit Canton <i>Original</i>, not Chilimansi). An admin checks new and changed products before customers can see them.</p>
       </Card>
@@ -331,7 +332,7 @@ export function ProductFormPage() {
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-heading hover:bg-slate-50"><Plus className="h-4 w-4" />Add photos<input id="gal" type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setGallery([...gallery, ...Array.from(e.target.files ?? [])].slice(0, 8 - (existing.data?.images?.length ?? 0)))} /></label>
             </div>
           </Field>
-          {newPhotos && <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-cyan-600" checked={truePhoto} onChange={(e) => setTruePhoto(e.target.checked)} />
+          {newPhotos && <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:col-span-2"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-emerald-600" checked={truePhoto} onChange={(e) => setTruePhoto(e.target.checked)} />
             These photos show the actual product we sell: the same brand, variant, size and current packaging as this listing.</label>}
           {editing && photoMissing && <p className="flex items-center gap-1.5 text-sm text-amber-800 sm:col-span-2"><AlertTriangle className="h-4 w-4" />Customers see “{existing.data?.image_url ? "Reference photo" : "Photo pending"}” on this product until you upload your own.</p>}
           <Field label="Product video (optional)" htmlFor="vid" hint="Paste a YouTube link, or upload a short MP4/WebM clip (max 25 MB)" className="sm:col-span-2">
@@ -376,7 +377,7 @@ export function ImportPage() {
       <PageHeader title="Import Products" description="Upload a CSV to add many products at once. Rows are validated in parallel worker processes for large files." />
       <Card><CardContent className="space-y-4">
         <p className="text-sm text-slate-600">Required columns: <code className="rounded bg-slate-100 px-1">name, category, sku, price, stock</code>. Optional: <code className="rounded bg-slate-100 px-1">brand, unit, barcode, description</code>.</p>
-        <Button variant="link" className="h-auto" onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([sample], { type: "text/csv" })); a.download = "stocksync-import-template.csv"; a.click(); }}>Download template</Button>
+        <Button variant="link" className="h-auto" onClick={() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([sample], { type: "text/csv" })); a.download = "easymart-import-template.csv"; a.click(); }}>Download template</Button>
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 p-8 text-center hover:border-emerald-400">
           <Upload className="h-6 w-6 text-slate-400" /><span className="mt-2 text-sm font-medium text-heading">{file ? file.name : "Choose a CSV file"}</span><span className="text-xs text-slate-500">UTF-8, up to 5,000 rows</span>
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }} />
@@ -437,7 +438,7 @@ function InventoryInner({ storeId }: { storeId: number }) {
               <tr key={i.id} className={cn("hover:bg-slate-50/60", i.is_low_stock && "bg-amber-50/30")}>
                 <Td className="font-medium text-heading">{i.product_name}{i.is_low_stock && <Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="ml-2">{i.available_quantity === 0 ? "Out" : "Low"}</Badge>}</Td>
                 <Td className="font-mono text-xs text-slate-600">{i.sku}</Td>
-                <Td className="num font-semibold">{i.available_quantity}</Td><Td className="num text-blue-700">{i.reserved_quantity}</Td><Td className="num text-slate-600">{i.on_hand}</Td>
+                <Td className="num font-semibold">{i.available_quantity}</Td><Td className="num text-primary">{i.reserved_quantity}</Td><Td className="num text-slate-600">{i.on_hand}</Td>
                 <Td className="num text-slate-500">{i.low_stock_threshold}</Td><Td className="whitespace-nowrap text-xs text-slate-500">{timeAgo(i.updated_at)}</Td>
                 <Td><div className="flex gap-1">
                   <Button size="sm" variant="outline" onClick={() => setAdj({ item: i, type: "stock_in" })}><Plus />In</Button>
@@ -578,7 +579,8 @@ export function StaffOrderDetail() {
   const allowed = (o.allowed_transitions ?? []).filter((s) => !isAdmin || s === "cancelled");
   const delivery = o.fulfillment_type === "delivery";
   const actionLabel = (s: string) => delivery && s === "ready_for_pickup" ? "Mark ready for delivery" : delivery && s === "completed" ? "Mark delivered" : ACTIONS[s]!.label;
-  const unpaid = !!o.payment && o.payment.method !== "cash" && !["paid", "simulated_paid"].includes(o.payment.status);
+  // Only a payment the store confirmed counts (the server enforces this too).
+  const unpaid = !!o.payment && o.payment.method !== "cash" && o.payment.status !== "paid";
   return (
     <div>
       <Link to={`${base}/orders`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-heading"><ArrowLeft className="h-4 w-4" />Orders</Link>
@@ -623,8 +625,8 @@ function StaffPaymentCard({ o, canVerify, onChange }: { o: Order; canVerify: boo
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const m = useMutation({
-    mutationFn: (v: { action: "verify" | "reject"; note?: string }) => post<Order>(orders(`/manage/orders/${o.id}/payment`), v),
-    onSuccess: (r, v) => { onChange(r); qc.invalidateQueries({ queryKey: ["orders"] }); setRejecting(false); setNote(""); toast.success(v.action === "verify" ? "Payment verified. The customer has been notified." : "Customer asked to check their payment."); },
+    mutationFn: (v: { action: "verify" | "reject" | "collected"; note?: string }) => post<Order>(orders(`/manage/orders/${o.id}/payment`), v),
+    onSuccess: (r, v) => { onChange(r); qc.invalidateQueries({ queryKey: ["orders"] }); setRejecting(false); setNote(""); toast.success(v.action === "verify" ? "Payment verified. The customer has been notified." : v.action === "collected" ? "Cash payment recorded." : "Customer asked to check their payment."); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const p = o.payment;
@@ -636,7 +638,11 @@ function StaffPaymentCard({ o, canVerify, onChange }: { o: Order; canVerify: boo
         <p className="flex justify-between"><span>Method</span><b className="text-heading">{paymentLabel(p.method)}</b></p>
         <p className="flex justify-between"><span>Amount</span><b className="num text-heading">{formatPeso(o.total)}</b></p>
         {p.reference && <p className="flex justify-between"><span>Reference</span><span className="font-mono text-heading">{p.reference}</span></p>}
-        {p.method === "cash" && <p className="rounded-lg bg-slate-50 p-2 text-xs">Collect cash {o.fulfillment_type === "delivery" ? "on delivery" : "at pickup"}. It's marked paid when the order is completed.</p>}
+        {p.method === "cash" && p.status === "unpaid" && <p className="rounded-lg bg-slate-50 p-2 text-xs">Collect <b className="num">{formatPeso(o.total)}</b> in cash {o.fulfillment_type === "delivery" ? "on delivery" : "at pickup"}. It counts as paid only when your staff record it: press "Cash collected", or complete the order when you hand it over.</p>}
+        {canVerify && p.method === "cash" && p.status === "unpaid" && ["ready_for_pickup", "out_for_delivery", "completed"].includes(o.status) && (
+          <Button size="sm" variant="accent" className="w-full" loading={m.isPending && m.variables?.action === "collected"} onClick={() => m.mutate({ action: "collected" })}>Cash collected</Button>
+        )}
+        {p.status === "refund_pending" && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">This order was cancelled after the payment was confirmed. Refund the customer.</p>}
         {p.status === "awaiting_payment" && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Waiting for the customer to send their reference number.</p>}
         {canVerify && p.status === "pending_verification" && (
           <div className="space-y-2 pt-1">
@@ -647,6 +653,7 @@ function StaffPaymentCard({ o, canVerify, onChange }: { o: Order; canVerify: boo
             </div>
           </div>
         )}
+        <PaymentHistory events={o.payment_history} />
       </CardContent>
       <Dialog open={rejecting} onOpenChange={setRejecting} title="Payment not found" description="The customer will be asked to check their reference number."
         footer={<><Button variant="outline" onClick={() => setRejecting(false)}>Back</Button><Button variant="destructive" loading={m.isPending} onClick={() => m.mutate({ action: "reject", note: note || undefined })}>Send</Button></>}>

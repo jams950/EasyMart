@@ -10,7 +10,7 @@ from shared.config import settings
 from . import routes, search_engine
 
 PREFIX = "/api/catalog"
-app = create_app("catalog", "StockSync Product Catalog Service", PREFIX)
+app = create_app("catalog", "EasyMart Product Catalog Service", PREFIX)
 app.include_router(routes.router, prefix=PREFIX)
 app.include_router(routes.internal, prefix=PREFIX)
 os.makedirs(settings.upload_dir, exist_ok=True)

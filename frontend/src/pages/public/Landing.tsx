@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BarChart3, Boxes, Check, ChevronDown, Clock, Cpu, Layers, MapPin, Search, ShieldCheck, ShoppingBag, Store, Truck, Users, Zap } from "lucide-react";
+import { ArrowRight, BarChart3, Boxes, Check, ChevronDown, Clock, Layers, MapPin, Search, ShieldCheck, ShoppingBag, Store, Truck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CategoryGrid, useCategorySummary } from "@/components/CategoryTiles";
@@ -41,46 +41,57 @@ function PlatformStats() {
   );
 }
 
+/**
+ * Four real products for the hero: in stock, with a photo, from four different categories. One cheap
+ * browse request (no search term), so the hero fills in quickly. Nothing here is invented.
+ */
+interface HeroHit { listing_id: number; name: string; brand: string | null; unit: string | null; price: number; image_url: string | null; store_name: string; city: string; stock_status: string; category: string }
+
 function HeroVisual() {
-  const offers = [
-    { store: "Lola Inday's Grocery", city: "Larrazabal, Naval", price: 352, stock: "In stock", tone: "text-emerald-700 bg-emerald-50", best: true },
-    { store: "FreshCatch Grocery", city: "Capiñahan, Naval", price: 365, stock: "In stock", tone: "text-emerald-700 bg-emerald-50" },
-    { store: "Biliran Bay Mart", city: "Poblacion, Naval", price: 379, stock: "Low stock", tone: "text-amber-800 bg-amber-50" },
-  ];
+  const { data, isLoading: loading } = useQuery({
+    queryKey: ["hero-picks"], staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const items = (await get<{ items: HeroHit[] }>(catalog("/search"), { page_size: 60, in_stock: true, sort: "best_selling" })).items;
+      const seen = new Set<string>();
+      return items.filter((h) => h.image_url && !seen.has(h.category) && seen.add(h.category)).slice(0, 4);
+    },
+  });
+  const hits = data ?? [];
+  if (!loading && hits.length < 2) return <div className="hidden lg:block" aria-hidden />;
   return (
-    <div className="relative mx-auto w-full max-w-lg">
-      <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-emerald-100/60 via-sky-soft to-transparent blur-2xl" aria-hidden />
-      <div className="relative rounded-2xl border border-slate-200 bg-card p-4 shadow-lift">
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
-          <Search className="h-4 w-4 shrink-0" /> <span className="truncate text-heading">jasmine rice</span>
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200"><Cpu className="h-3 w-3" />9 stores · 38 ms</span>
-        </div>
-        <div className="mt-3 space-y-2">
-          {offers.map((o) => (
-            <div key={o.store} className={cn("flex items-center gap-3 rounded-xl border p-3", o.best ? "border-emerald-300 bg-emerald-50/40" : "border-slate-100")}>
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-navy text-sm font-bold text-white">{o.store[0]}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-heading">{o.store}</p>
-                <p className="flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3 w-3" />{o.city}<span className={cn("ml-1 rounded-full px-1.5 py-px text-[10px] font-semibold", o.tone)}>{o.stock}</span></p>
-              </div>
-              <div className="text-right"><p className="num font-display font-bold text-heading">{formatPeso(o.price, true)}</p>{o.best && <p className="text-[10px] font-semibold uppercase text-emerald-700">Lowest</p>}</div>
-            </div>
-          ))}
-        </div>
+    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+      <div className="absolute -inset-8 rounded-[3rem] bg-emerald-200/30 blur-3xl" aria-hidden />
+      <div className="stagger relative grid grid-cols-2 gap-4 sm:gap-5">
+        {(loading ? [null, null, null, null] : hits).map((h, i) => (
+          <div key={h?.listing_id ?? i} className={cn(i % 2 === 1 && "translate-y-8")}>
+            {h ? (
+              <Link to={`/products/${h.listing_id}`} className="group block overflow-hidden rounded-2xl border border-emerald-100 bg-card shadow-lift transition duration-300 hover:-translate-y-1 hover:border-emerald-200">
+                <div className="aspect-square overflow-hidden bg-white p-3">
+                  <img src={h.image_url!} alt="" loading="eager" className="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-105" />
+                </div>
+                <div className="border-t border-slate-100 p-3">
+                  <p className="line-clamp-1 text-sm font-semibold text-heading">{productLabel(h)}</p>
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500"><Store className="h-3 w-3 shrink-0" />{h.store_name}</p>
+                  <p className="num mt-1.5 font-display text-lg font-bold text-navy dark:text-emerald-300">{formatPeso(h.price)}</p>
+                </div>
+              </Link>
+            ) : <Skeleton className="aspect-[4/5] w-full rounded-2xl" />}
+          </div>
+        ))}
       </div>
-      <div className="absolute -bottom-10 -left-6 hidden rounded-xl border border-slate-200 bg-card p-3 shadow-lift sm:block">
-        <p className="flex items-center gap-2 text-xs font-semibold text-heading"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />Order SS-4F21 reserved</p>
-        <p className="mt-0.5 text-[11px] text-slate-500">2 items held at Lola Inday's · ready for pickup</p>
-      </div>
-      <div className="absolute -right-4 -top-5 hidden rounded-xl bg-navy p-3 text-white shadow-lift sm:block">
-        <p className="text-[11px] text-white/70">Today's orders</p><p className="num font-display text-xl font-bold">+128</p>
-      </div>
+      {!loading && (
+        <p className="relative mt-12 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />Live listings from stores in Naval · sample prices
+        </p>
+      )}
     </div>
   );
 }
 
+const productLabel = (h: HeroHit) => (h.brand && !h.name.toLowerCase().startsWith(h.brand.toLowerCase()) ? `${h.brand} ${h.name}` : h.name);
+
 const FAQ = [
-  ["Is StockSync a store?", "No. StockSync is a platform. Every business keeps control of its own products, prices, stock, employees and orders. We connect their availability and ordering into one place."],
+  ["Is EasyMart a store?", "No. EasyMart is a platform. Every business keeps control of its own products, prices, stock, employees and orders. We connect their availability and ordering into one place."],
   ["How do you prevent two people from buying the last item?", "When you check out, the store's Inventory Service reserves the exact quantity in a single atomic database operation. If the stock is gone, your order isn't confirmed and you're told right away."],
   ["Can I order from several stores at once?", "You can keep items from several stores in your cart. Each store is checked out separately so every business fulfills its own order."],
   ["How do payments work?", "In this version, payments are simulated (cash on pickup/delivery or a simulated e-wallet/card). No real money is charged."],
@@ -96,30 +107,30 @@ export default function Landing() {
   return (
     <>
       {/* HERO */}
-      <section className="relative overflow-hidden">
-        <div className="grid-bg absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_70%)]" aria-hidden />
-        <div className="container-page relative grid items-center gap-14 py-16 lg:grid-cols-2 lg:py-24">
-          <div>
-            <Badge tone="green" className="mb-5 px-3 py-1"><Zap className="h-3 w-3" />Now connecting local stores across Naval, Biliran</Badge>
-            <h1 className="text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-[56px]">Discover Products from Your Local Stores in <span className="text-emerald-600">One Place.</span></h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">StockSync connects customers with independent local businesses, making product discovery and ordering easier, faster, and more convenient.</p>
-            <form className="mt-8 flex max-w-xl gap-2 rounded-xl border border-slate-200 bg-card p-1.5 shadow-card transition focus-within:border-emerald-400 focus-within:shadow-lift focus-within:ring-4 focus-within:ring-emerald-500/10" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); nav(`/products${t ? `?q=${encodeURIComponent(t)}` : ""}`); }}>
-              <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <section className="relative isolate overflow-hidden">
+        <img src="/images/easymart-hero-bg.svg" alt="" aria-hidden className="absolute inset-0 -z-10 h-full w-full object-cover dark:opacity-10" />
+        <div className="container-page grid items-center gap-14 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-24">
+          <div className="stagger">
+            <Badge tone="green" className="mb-5 px-3 py-1"><MapPin className="h-3 w-3" />Local stores across Biliran Province</Badge>
+            <h1 className="text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-[58px]">Everything You Need, <span className="text-emerald-600 dark:text-emerald-400">Just a Click Away.</span></h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">Discover local stores, explore everyday essentials, and shop conveniently with EasyMart.</p>
+            <form role="search" className="mt-8 flex max-w-xl gap-2 rounded-2xl border border-slate-200 bg-card p-2 shadow-lift transition focus-within:border-emerald-400 focus-within:ring-4 focus-within:ring-emerald-500/15" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); nav(`/products${t ? `?q=${encodeURIComponent(t)}` : ""}`); }}>
+              <div className="relative flex-1"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-600" />
                 {/* the form's focus-within ring is the visible focus indicator for this borderless input */}
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="What are you looking for?" className="h-11 w-full rounded-lg pl-9 text-sm outline-none focus-visible:ring-0 focus-visible:ring-offset-0" aria-label="Search products" /></div>
-              <Button size="lg" className="h-11">Search</Button>
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search rice, milk, shampoo, stores…" className="h-12 w-full rounded-xl bg-transparent pl-11 text-[15px] outline-none focus-visible:ring-0 focus-visible:ring-offset-0" aria-label="Search products" /></div>
+              <Button size="lg" className="h-12 px-5 sm:px-7"><Search className="sm:hidden" /><span className="hidden sm:inline">Search</span></Button>
             </form>
             <div className="mt-3 flex max-w-xl flex-wrap items-center gap-2 text-xs">
               <span className="text-slate-500">Popular:</span>
               {QUICK_SEARCHES.map((t) => (
-                <Link key={t} to={`/products?q=${encodeURIComponent(t)}`} className="rounded-full border border-slate-200 bg-card px-2.5 py-1 font-medium text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">{t}</Link>
+                <Link key={t} to={`/products?q=${encodeURIComponent(t)}`} className="rounded-full border border-slate-200 bg-card/80 px-2.5 py-1 font-medium text-slate-600 transition hover:-translate-y-px hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">{t}</Link>
               ))}
             </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button size="lg" variant="accent" asChild><Link to="/products">Explore Products <ArrowRight /></Link></Button>
-              <Button size="lg" variant="outline" asChild><Link to="/register/business">Register Your Business</Link></Button>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Button size="lg" asChild className="hover:-translate-y-0.5"><Link to="/shop">Shop Now <ArrowRight /></Link></Button>
+              <Button size="lg" variant="outline" asChild className="hover:-translate-y-0.5"><Link to="/stores"><Store />Explore Stores</Link></Button>
             </div>
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-500">
+            <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
               {["Real-time stock reservation", "Pickup or store delivery", "Compare prices instantly"].map((t) => <span key={t} className="flex items-center gap-1.5"><Check className="h-4 w-4 text-emerald-600" />{t}</span>)}
             </div>
             <PlatformStats />
@@ -131,7 +142,7 @@ export default function Landing() {
       {/* HOW IT WORKS */}
       <section className="border-y border-slate-100 bg-surface py-20">
         <div className="container-page">
-          <SectionHead eyebrow="How StockSync works" title="From search to pickup in three steps" />
+          <SectionHead eyebrow="How EasyMart works" title="From search to pickup in three steps" />
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {[
               [Search, "Search once, see every store", "One search runs across all participating stores in parallel, with live prices and stock status side by side."],
@@ -241,7 +252,7 @@ export default function Landing() {
         <div className="container-page">
           <div className="relative overflow-hidden rounded-3xl bg-navy px-8 py-14 text-center text-white sm:px-14">
             <div className="grid-bg absolute inset-0 opacity-20" aria-hidden />
-            <h2 className="relative text-3xl font-bold text-white sm:text-4xl">Bring your store to StockSync</h2>
+            <h2 className="relative text-3xl font-bold text-white sm:text-4xl">Bring your store to EasyMart</h2>
             <p className="relative mx-auto mt-3 max-w-xl text-white/70">Join independent businesses reaching more customers, without giving up control of their store.</p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">
               <Button size="lg" variant="accent" asChild><Link to="/register/business">Register your business</Link></Button>

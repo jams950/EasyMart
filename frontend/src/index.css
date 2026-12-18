@@ -6,7 +6,7 @@
 @tailwind utilities;
 
 @layer base {
-  html { -webkit-font-smoothing: antialiased; color-scheme: light; }
+  html { -webkit-font-smoothing: antialiased; color-scheme: light; scroll-behavior: smooth; }
   body { @apply bg-surface text-ink font-sans; font-feature-settings: "cv11", "ss01"; }
   h1, h2, h3, h4 { @apply font-display tracking-tight text-heading; }
   :focus-visible { @apply outline-none ring-2 ring-emerald-500/60 ring-offset-2 ring-offset-surface; }
@@ -27,13 +27,25 @@
   }
 }
 
+/* Dashboard cards rise one after another (a short stagger, capped at 8). */
+@layer utilities {
+  .stagger > * { @apply animate-rise; }
+  .stagger > :nth-child(2), .stat-card:nth-child(2) { animation-delay: 50ms; }
+  .stagger > :nth-child(3), .stat-card:nth-child(3) { animation-delay: 100ms; }
+  .stagger > :nth-child(4), .stat-card:nth-child(4) { animation-delay: 150ms; }
+  .stagger > :nth-child(5), .stat-card:nth-child(5) { animation-delay: 200ms; }
+  .stagger > :nth-child(6), .stat-card:nth-child(6) { animation-delay: 250ms; }
+  .stagger > :nth-child(7), .stat-card:nth-child(7) { animation-delay: 300ms; }
+  .stagger > :nth-child(n+8), .stat-card:nth-child(n+8) { animation-delay: 350ms; }
+}
+
 /* ---- Display & accessibility preferences (hooks/a11y.ts) ---- */
 .a11y-reduce-motion *, .a11y-reduce-motion *::before, .a11y-reduce-motion *::after {
-  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+  animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important; scroll-behavior: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .a11y-contrast body { color: #0b1220; }
 .a11y-contrast .text-slate-400, .a11y-contrast .text-slate-500 { color: #334155 !important; }

@@ -60,7 +60,7 @@ export default function PhotoCredits() {
         <p className="text-sm font-semibold uppercase tracking-wider text-emerald-600">Photo credits</p>
         <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Product photos and their authors</h1>
         <p className="mt-3 leading-relaxed text-slate-600">
-          The product photos on StockSync are real photographs shared under open licences, mostly from Wikimedia Commons.
+          The product photos on EasyMart are real photographs shared under open licences, mostly from Wikimedia Commons.
           We gave each one a white background and cropped it to a square. Thank you to the photographers below.
         </p>
       </div>
@@ -108,7 +108,7 @@ export default function PhotoCredits() {
           <li>Category and empty-state 3D illustrations: <a className="font-medium text-primary hover:underline" href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noopener noreferrer">Fluent Emoji</a> by Microsoft, <a className="text-primary hover:underline" href="https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE" target="_blank" rel="noopener noreferrer license">MIT License</a>. Resized to WebP.</li>
           <li>GCash, Visa and Mastercard logos: Wikimedia Commons, public domain (not eligible for copyright). Trademarks of their owners.</li>
           <li>Maya logo: Maya Bank, Inc. / PayMaya Philippines, Inc., via Wikimedia Commons, <a className="text-primary hover:underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer license">CC BY 4.0</a>. Trademark of its owner.</li>
-          <li>Logos are shown only to identify simulated payment options. StockSync is not affiliated with these companies and processes no real payments.</li>
+          <li>Logos are shown only to identify simulated payment options. EasyMart is not affiliated with these companies and processes no real payments.</li>
         </ul>
       </section>
     </div>

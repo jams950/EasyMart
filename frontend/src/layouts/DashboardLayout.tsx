@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import * as DM from "@radix-ui/react-dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ export interface NavSection { title?: string; items: NavItem[] }
 export function DashboardLayout({ sections, base, banner, topRight, settingsHref, profileHref, mobileTabs }: { sections: NavSection[]; base: string; banner?: ReactNode; topRight?: ReactNode; settingsHref: string; profileHref?: string; mobileTabs?: Tab[] }) {
   const { me, logout } = useAuth();
   const nav = useNavigate();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -37,8 +38,8 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-5"><Link to="/"><Logo /></Link></div>
       {me?.business_name && (
-        <div className="mx-3 mb-2 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
-          <StoreIcon className="h-4 w-4 text-slate-500" />
+        <div className="mx-3 mb-2 flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2 dark:border-transparent">
+          <StoreIcon className="h-4 w-4 text-emerald-700" />
           <span className="truncate text-sm font-medium text-heading">{me.business_name}</span>
           {me.plan && <Badge tone="green" className="ml-auto uppercase">{me.plan}</Badge>}
         </div>
@@ -50,7 +51,7 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
             <div className="space-y-0.5">
               {s.items.map((it) => (
                 <NavLink key={it.to} to={it.to} end={it.end ?? it.to === base} onClick={() => setOpen(false)}
-                  className={({ isActive }) => cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition", isActive ? "bg-primary text-primary-fg shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-heading")}>
+                  className={({ isActive }) => cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150", isActive ? "bg-primary text-primary-fg shadow-sm" : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-800")}>
                   <it.icon className="h-4 w-4 shrink-0" />{it.label}
                 </NavLink>
               ))}
@@ -58,7 +59,7 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
           </div>
         ))}
       </nav>
-      <div className="border-t border-slate-100 p-3 text-[11px] text-slate-400">StockSync v1.0 · simulated payments</div>
+      <div className="border-t border-slate-100 p-3 text-[11px] text-slate-400">EasyMart v1.0 · simulated payments</div>
     </div>
   );
 
@@ -67,8 +68,8 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200/80 bg-card lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-navy-950/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-card shadow-lift">{sidebar}
+          <div className="absolute inset-0 animate-overlay-in bg-navy-950/40" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 animate-slide-in-left bg-card shadow-lift">{sidebar}
             <button className="absolute right-3 top-4 rounded-md p-1.5 text-slate-500" onClick={() => setOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
           </aside>
         </div>
@@ -81,12 +82,12 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
           {me!.user.role === "customer" && <HeaderCart />}
           <NotificationBell allHref={`${base}/notifications`} />
           <DM.Root>
-            <DM.Trigger className="flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-slate-100">
-              {me!.user.avatar_url ? <img src={me!.user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="grid h-8 w-8 place-items-center rounded-full bg-navy text-xs font-bold text-white">{initials(me!.user.full_name)}</span>}
+            <DM.Trigger className="flex items-center gap-2 rounded-lg p-1 pr-2 transition-colors hover:bg-slate-100 data-[state=open]:bg-slate-100">
+              {me!.user.avatar_url ? <img src={me!.user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">{initials(me!.user.full_name)}</span>}
               <span className="hidden text-left sm:block"><span className="block text-sm font-medium leading-tight text-heading">{me!.user.full_name}</span><span className="block text-[11px] leading-tight text-slate-500">{roleLabel}</span></span>
             </DM.Trigger>
             <DM.Portal>
-              <DM.Content align="end" sideOffset={8} className="z-50 w-56 rounded-xl border border-slate-200 bg-card p-1 shadow-lift animate-fade-in">
+              <DM.Content align="end" sideOffset={8} className="z-50 w-56 origin-top-right rounded-xl border border-slate-200 bg-card p-1 shadow-lift animate-fade-in">
                 <div className="px-3 py-2 text-xs text-slate-500">{me!.user.email}</div>
                 {profileHref && <DM.Item asChild><Link to={profileHref} className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none hover:bg-slate-50 focus:bg-slate-50"><User className="h-4 w-4" />My Profile</Link></DM.Item>}
                 <DM.Item asChild><Link to={settingsHref} className="flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none hover:bg-slate-50 focus:bg-slate-50"><Settings className="h-4 w-4" />Account Settings</Link></DM.Item>
@@ -98,7 +99,8 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
           </DM.Root>
         </header>
         {banner}
-        <main className={cn("mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 animate-fade-in", mobileTabs && "pb-28 lg:pb-8")}><Outlet /></main>
+        {/* Keyed by path so every page change fades in, not only the first load. */}
+        <main className={cn("mx-auto max-w-7xl p-4 sm:p-6 lg:p-8", mobileTabs && "pb-28 lg:pb-8")}><div key={pathname} className="animate-page-in"><Outlet /></div></main>
         {mobileTabs && <MobileTabBar tabs={mobileTabs} />}
         <ConfirmDialog open={confirmOut} onOpenChange={(o) => !leaving && setConfirmOut(o)} title="Log out?" description="Are you sure you want to log out?"
           confirmLabel="Log out" destructive loading={leaving} onConfirm={doLogout} />

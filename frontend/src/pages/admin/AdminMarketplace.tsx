@@ -195,7 +195,7 @@ export function AdminInventory() {
               <tr key={i.id} className={cn(i.is_low_stock && "bg-amber-50/40")}>
                 <Td className="font-medium text-heading">{i.product_name}{i.is_low_stock && <Badge tone={i.available_quantity === 0 ? "red" : "amber"} className="ml-2">{i.available_quantity === 0 ? "Out" : "Low"}</Badge>}</Td>
                 <Td className="font-mono text-xs text-slate-600">{i.sku}</Td>
-                <Td className="num font-semibold">{i.available_quantity}</Td><Td className="num text-blue-700">{i.reserved_quantity}</Td><Td className="num text-slate-600">{i.on_hand}</Td>
+                <Td className="num font-semibold">{i.available_quantity}</Td><Td className="num text-primary">{i.reserved_quantity}</Td><Td className="num text-slate-600">{i.on_hand}</Td>
                 <Td className="num text-slate-500">{i.low_stock_threshold}</Td><Td className="whitespace-nowrap text-xs text-slate-500">{timeAgo(i.updated_at)}</Td>
               </tr>
             ))}

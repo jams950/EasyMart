@@ -10,7 +10,7 @@ from shared.config import settings
 from . import routes_admin, routes_auth, routes_business
 
 PREFIX = "/api/identity"
-app = create_app("identity", "StockSync Identity & Business Service", PREFIX)
+app = create_app("identity", "EasyMart Identity & Business Service", PREFIX)
 app.include_router(routes_auth.router, prefix=PREFIX)
 app.include_router(routes_business.router, prefix=PREFIX)
 app.include_router(routes_admin.router, prefix=PREFIX)

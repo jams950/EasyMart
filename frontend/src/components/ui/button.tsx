@@ -5,15 +5,15 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/utils/format";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-200 ease-out active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-fg hover:bg-primary-hover shadow-sm",
-        accent: "bg-shop text-shop-fg hover:bg-shop-hover shadow-sm",
-        outline: "border border-slate-200 bg-card text-heading hover:bg-slate-50",
+        default: "bg-primary text-primary-fg hover:bg-primary-hover shadow-sm hover:shadow-md",
+        accent: "bg-shop text-shop-fg hover:bg-shop-hover shadow-sm hover:shadow-md",
+        outline: "border border-slate-200 bg-card text-heading hover:border-slate-300 hover:bg-slate-50",
         ghost: "text-slate-600 hover:bg-slate-100 hover:text-heading",
-        soft: "bg-sky-soft text-heading hover:bg-blue-100",
+        soft: "bg-sky-soft text-heading hover:bg-emerald-100",
         destructive: "bg-red-600 text-white hover:bg-red-500",
         link: "text-primary underline-offset-4 hover:underline px-0",
       },

@@ -94,7 +94,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         db.commit()
         raise HTTPException(401, "Incorrect email or password")
     if user.status != "active":
-        raise HTTPException(403, f"This account is {user.status}. Contact StockSync support.")
+        raise HTTPException(403, f"This account is {user.status}. Contact EasyMart support.")
     # Logging in over an existing session (switching accounts) ends that session first, so the
     # previous account's token can never be picked up again.
     revoke_token(extract_token(request))

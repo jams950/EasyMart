@@ -12,6 +12,7 @@ import { AccessibilityPage, AccountSettingsPage, AvatarCard, NotificationsPage, 
 import * as C from "@/pages/customer/CustomerPages";
 import * as S from "@/pages/customer/ShopPages";
 import { AdminVerification } from "@/pages/admin/AdminVerification";
+import { AdminPayments } from "@/pages/admin/AdminPayments";
 import { OrderReceipt } from "@/pages/Receipt";
 import * as SX from "@/pages/business/SellerExtras";
 import * as B from "@/pages/business/BusinessCore";
@@ -51,7 +52,7 @@ const staffNav: NavSection[] = [
 ];
 const adminNav: NavSection[] = [
   { items: [{ to: "/admin", label: "Admin Dashboard", icon: LayoutDashboard }] },
-  { title: "Marketplace", items: [{ to: "/admin/stores", label: "Manage Stores", icon: Store }, { to: "/admin/products", label: "Manage Products", icon: Package }, { to: "/admin/categories", label: "Manage Categories", icon: Tags }, { to: "/admin/orders", label: "Manage Orders", icon: ClipboardList }, { to: "/admin/inventory", label: "Inventory Management", icon: Boxes }] },
+  { title: "Marketplace", items: [{ to: "/admin/stores", label: "Manage Stores", icon: Store }, { to: "/admin/products", label: "Manage Products", icon: Package }, { to: "/admin/categories", label: "Manage Categories", icon: Tags }, { to: "/admin/orders", label: "Manage Orders", icon: ClipboardList }, { to: "/admin/payments", label: "Payments", icon: CreditCard }, { to: "/admin/inventory", label: "Inventory Management", icon: Boxes }] },
   { title: "People", items: [{ to: "/admin/customers", label: "Manage Customers", icon: Users }, { to: "/admin/accounts", label: "All Accounts", icon: User }] },
   { title: "Businesses", items: [{ to: "/admin/verification", label: "Verification", icon: BadgeCheck }, { to: "/admin/applications", label: "Applications", icon: ShieldCheck }, { to: "/admin/businesses", label: "Businesses", icon: Building2 }, { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard }] },
   { title: "Promotions", items: [{ to: "/admin/banners", label: "Promo Banners", icon: Image }] },
@@ -166,6 +167,7 @@ export default function App() {
           <Route path="orders" element={<AM.AdminOrders />} />
           <Route path="orders/:id" element={<B.StaffOrderDetail />} />
           <Route path="orders/:id/receipt" element={<OrderReceipt back="/admin/orders" />} />
+          <Route path="payments" element={<AdminPayments />} />
           <Route path="banners" element={<SX.AdminBanners />} />
           <Route path="reports" element={<SX.AdminReports />} />
           <Route path="inventory" element={<AM.AdminInventory />} />

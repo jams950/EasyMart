@@ -40,8 +40,9 @@ class CheckoutIn(BaseModel):
     delivery_address: str | None = Field(default=None, max_length=500)
     contact_phone: str | None = Field(default=None, max_length=40)
     notes: str | None = Field(default=None, max_length=1000)
-    payment_method: str = Field(default="cash",
-                                pattern="^(cash|simulated_gcash|simulated_maya|bank_transfer|simulated_card|simulated_ewallet)$")
+    # Offered methods only. ("simulated_gcash" / "simulated_maya" are the stored names for GCash / Maya sent directly
+    # to the store; card and generic e-wallet existed only in the original sample data and can no longer be chosen.)
+    payment_method: str = Field(default="cash", pattern="^(cash|simulated_gcash|simulated_maya|bank_transfer)$")
     # GCash / Maya / bank transfer: the customer's transaction reference, checked by the store before the order completes.
     payment_reference: str | None = Field(default=None, max_length=64)
     # Selected cart lines (cart checkboxes). Omitted = every line from this store.
@@ -53,7 +54,9 @@ class PaymentRefIn(BaseModel):
 
 
 class PaymentReviewIn(BaseModel):
-    action: str = Field(pattern="^(verify|reject)$")
+    # verify / reject: GCash, Maya or bank reference checked against the store's account.
+    # collected: cash received by the store (on delivery or at pickup).
+    action: str = Field(pattern="^(verify|reject|collected)$")
     note: str | None = Field(default=None, max_length=300)
 
 
@@ -124,6 +127,11 @@ def allowed_for(o: Order) -> list[str]:
     return sorted(nxt)
 
 
+def payment_event_out(e) -> dict:
+    return {"from_status": e.from_status, "to_status": e.to_status, "reference": e.reference, "amount": float(e.amount),
+            "note": e.note, "actor_role": e.actor_role, "created_at": e.created_at}
+
+
 def order_out(o: Order, detail: bool = False) -> dict:
     d = {"id": o.id, "order_number": o.order_number, "status": o.status,
          "status_label": logic.label(o.status, o.fulfillment_type),
@@ -132,8 +140,9 @@ def order_out(o: Order, detail: bool = False) -> dict:
          "fulfillment_type": o.fulfillment_type, "subtotal": float(o.subtotal), "delivery_fee": float(o.delivery_fee),
          "total": float(o.total), "item_count": sum(i.quantity for i in o.items), "status_reason": o.status_reason,
          "created_at": o.created_at, "updated_at": o.updated_at, "completed_at": o.completed_at,
-         "payment": {"method": o.payment.method, "status": o.payment.status, "reference": o.payment.reference}
-         if o.payment else None,
+         "payment": {"method": o.payment.method, "status": o.payment.status, "reference": o.payment.reference,
+                     "amount": float(o.payment.amount), "verified": o.payment.status in logic.PAID,
+                     "updated_at": o.payment.updated_at} if o.payment else None,
          "can_cancel": o.status in logic.CUSTOMER_CANCELLABLE,
          "can_confirm_received": o.status in logic.CUSTOMER_RECEIVABLE[o.fulfillment_type] and (
              not o.payment or o.payment.method == "cash" or o.payment.status in logic.PAID)}
@@ -144,7 +153,8 @@ def order_out(o: Order, detail: bool = False) -> dict:
                         for i in o.items],
                  history=[{"status": h.status, "label": logic.label(h.status, o.fulfillment_type), "note": h.note,
                            "created_at": h.created_at} for h in o.history],
-                 allowed_transitions=allowed_for(o))
+                 allowed_transitions=allowed_for(o),
+                 payment_history=[payment_event_out(e) for e in o.payment.events] if o.payment else [])
     return d
 
 
@@ -259,7 +269,9 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
                                      unit_price=price, quantity=i.quantity, line_total=price * i.quantity))
     # Payments are never marked as received at checkout: cash is collected on delivery, and an e-wallet or
     # bank payment waits for the store to check the customer's reference number.
-    ref = (body.payment_reference or "").strip() or None
+    ref = logic.normalize_reference(body.payment_reference) if body.payment_method != "cash" else None
+    if ref:
+        ensure_reference_unused(db, body.payment_method, ref)
     order.payment = Payment(method=body.payment_method, amount=order.total,
                             status="unpaid" if body.payment_method == "cash"
                             else ("pending_verification" if ref else "awaiting_payment"),
@@ -275,6 +287,8 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
             raise HTTPException(409, "Duplicate checkout")
         return replay
     logic.record_status(db, order, "pending", "Order placed", principal.user_id)
+    logic.record_payment_event(db, order, None, order.payment.status, principal.user_id, "customer",
+                               "Order placed" + (" with a payment reference" if ref else ""))
     db.commit()  # order exists before reservation (so a crash leaves a traceable record)
 
     reason = None
@@ -295,7 +309,7 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
     if reason:
         order.reservation_status = "failed"
         logic.record_status(db, order, "rejected", f"Stock reservation failed: {reason}", None)
-        order.payment.status = "void"
+        logic.close_payment(db, order, f"Stock reservation failed: {reason}")
     db.flush()
     emit(db, "order.created", logic.order_event_payload(order), logic.SERVICE)
     audit(db, logic.SERVICE, "order.placed" if not reason else "order.reservation_failed", principal, "order", order.id,
@@ -305,6 +319,19 @@ def checkout(body: CheckoutIn, request: Request, response: Response, principal: 
     if reason:
         raise HTTPException(409, jsonable_encoder({"message": f"Order could not be placed: {reason}", "order": order_out(order)}))
     return order_out(order, detail=True)
+
+
+def ensure_reference_unused(db: Session, method: str, ref: str, order_id: int | None = None) -> None:
+    """One receipt pays for one order: refuse a reference already attached to another live payment of the same
+    method (same rule as the database index uq_payment_reference, which also catches simultaneous requests)."""
+    key = logic.reference_key(ref)
+    clash = db.scalar(select(Payment.id).where(
+        Payment.method == method, Payment.reference.is_not(None), Payment.status.not_in(("void", "expired")),
+        func.upper(func.regexp_replace(Payment.reference, r"\s", "", "g")) == key,
+        *( [Payment.order_id != order_id] if order_id else [] )))
+    if clash:
+        raise HTTPException(409, "This reference number is already used for another order. Check your receipt and "
+                                 "enter the reference for this payment.")
 
 
 def _replay(db: Session, user_id: int, key: str, response: Response):
@@ -342,8 +369,11 @@ def my_orders(status: str | None = None, principal: Principal = Depends(customer
     return out
 
 
-def load_order(db: Session, principal: Principal, order_id: int) -> Order:
-    o = db.get(Order, order_id)
+def load_order(db: Session, principal: Principal, order_id: int, lock: bool = False) -> Order:
+    """lock=True for every request that changes the order or its payment: the row stays locked until commit,
+    so two simultaneous requests (double click, retried request) run one after the other and the second sees
+    the first one's result instead of applying the same change twice."""
+    o = db.get(Order, order_id, with_for_update={"of": Order} if lock else None, populate_existing=lock)
     if not o:
         raise HTTPException(404, "Order not found")
     if principal.role == "customer" and o.customer_user_id != principal.user_id:
@@ -368,10 +398,10 @@ def get_order(order_id: int, principal: Principal = Depends(get_principal), db: 
 @router.post("/orders/{order_id}/cancel")
 def cancel_order(order_id: int, body: CancelIn, request: Request, principal: Principal = Depends(customer_only),
                  db: Session = Depends(get_db)):
-    o = load_order(db, principal, order_id)
+    o = load_order(db, principal, order_id, lock=True)
     if o.status not in logic.CUSTOMER_CANCELLABLE:
         raise HTTPException(409, "This order can no longer be cancelled. Please contact the store.")
-    logic.transition(db, o, "cancelled", body.reason or "Cancelled by customer", principal.user_id)
+    logic.transition(db, o, "cancelled", body.reason or "Cancelled by customer", principal.user_id, "customer")
     audit(db, logic.SERVICE, "order.cancelled", principal, "order", o.id, {"reason": body.reason}, client_ip(request))
     db.commit()
     return order_out(o, detail=True)
@@ -381,10 +411,10 @@ def cancel_order(order_id: int, body: CancelIn, request: Request, principal: Pri
 def confirm_received(order_id: int, request: Request, principal: Principal = Depends(customer_only),
                      db: Session = Depends(get_db)):
     """The customer confirms they have the order: it becomes Completed (Delivered)."""
-    o = load_order(db, principal, order_id)
+    o = load_order(db, principal, order_id, lock=True)
     if o.status not in logic.CUSTOMER_RECEIVABLE[o.fulfillment_type]:
         raise HTTPException(409, "You can confirm receipt once the order is out for delivery or ready for pickup.")
-    logic.transition(db, o, "completed", "Received by customer", principal.user_id)
+    logic.transition(db, o, "completed", "Received by customer", principal.user_id, "customer")
     audit(db, logic.SERVICE, "order.received", principal, "order", o.id, ip=client_ip(request))
     db.commit()
     return order_out(o, detail=True)
@@ -393,16 +423,25 @@ def confirm_received(order_id: int, request: Request, principal: Principal = Dep
 @router.post("/orders/{order_id}/payment-reference")
 def submit_payment_reference(order_id: int, body: PaymentRefIn, request: Request,
                              principal: Principal = Depends(customer_only), db: Session = Depends(get_db)):
-    o = load_order(db, principal, order_id)
+    o = load_order(db, principal, order_id, lock=True)
     if not o.payment or o.payment.method == "cash":
         raise HTTPException(409, "This order is paid in cash")
+    if o.status in ("cancelled", "rejected", "completed"):
+        raise HTTPException(409, "This order is closed; its payment can no longer be changed")
     if o.payment.status not in ("awaiting_payment", "pending_verification", "payment_rejected"):
         raise HTTPException(409, "This payment can no longer be changed")
-    o.payment.reference = body.reference.strip()
-    o.payment.status = "pending_verification"
+    ref = logic.normalize_reference(body.reference)
+    ensure_reference_unused(db, o.payment.method, ref, o.id)
+    o.payment.reference = ref
+    # Sending a reference only asks the store to check; it never marks the payment as paid.
+    logic.set_payment_status(db, o, "pending_verification", principal.user_id, "customer", "Customer sent a payment reference")
     emit(db, "payment.submitted", {**logic.order_event_payload(o), "method": o.payment.method}, logic.SERVICE)
     audit(db, logic.SERVICE, "payment.reference_submitted", principal, "order", o.id, ip=client_ip(request))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # same reference sent for another order at the same moment
+        db.rollback()
+        raise HTTPException(409, "This reference number is already used for another order.")
     return order_out(o, detail=True)
 
 
@@ -521,10 +560,10 @@ def store_orders(store_id: int | None = None, status: str | None = None, q: str 
 @router.post("/manage/orders/{order_id}/status")
 def update_status(order_id: int, body: StatusIn, request: Request, principal: Principal = Depends(staff),
                   db: Session = Depends(get_db)):
-    o = load_order(db, principal, order_id)
+    o = load_order(db, principal, order_id, lock=True)
     if principal.role == "admin" and body.status not in ("cancelled",):
         raise HTTPException(403, "Administrators may only cancel orders")
-    logic.transition(db, o, body.status, body.note, principal.user_id)
+    logic.transition(db, o, body.status, body.note, principal.user_id, principal.role)
     audit(db, logic.SERVICE, f"order.{body.status}", principal, "order", o.id, {"note": body.note}, client_ip(request))
     db.commit()
     return order_out(o, detail=True)
@@ -533,16 +572,34 @@ def update_status(order_id: int, body: StatusIn, request: Request, principal: Pr
 @router.post("/manage/orders/{order_id}/payment")
 def review_payment(order_id: int, body: PaymentReviewIn, request: Request, principal: Principal = Depends(staff),
                    db: Session = Depends(get_db)):
-    """Store staff check the customer's GCash / Maya / bank reference against their own account."""
-    o = load_order(db, principal, order_id)
+    """The store records what it actually received.
+    verify / reject: staff checked the customer's GCash / Maya / bank reference against the store's own account.
+    collected: staff received the cash for a cash-on-delivery or pay-at-pickup order.
+    Administrators cannot do this: the money goes to the store, so only the store can see whether it arrived."""
+    o = load_order(db, principal, order_id, lock=True)
     if principal.role == "admin":
-        raise HTTPException(403, "Only the store can verify its own payments")
-    if not o.payment or o.payment.method == "cash":
-        raise HTTPException(409, "Cash payments are collected on delivery or pickup")
-    if o.payment.status != "pending_verification":
-        raise HTTPException(409, "There is no submitted payment to check")
-    o.payment.status = "paid" if body.action == "verify" else "payment_rejected"
-    note = "Payment verified" if body.action == "verify" else f"Payment not found: {body.note or 'please check the reference'}"
+        raise HTTPException(403, "Only the store can confirm its own payments")
+    if not o.payment:
+        raise HTTPException(409, "This order has no payment record")
+    if o.payment.method == "cash":
+        if body.action != "collected":
+            raise HTTPException(409, "Cash payments are confirmed by recording the cash as collected")
+        if o.status not in ("ready_for_pickup", "out_for_delivery", "completed"):
+            raise HTTPException(409, "Record cash once the order is handed over (ready for pickup, out for delivery or completed)")
+        logic.set_payment_status(db, o, "paid", principal.user_id, principal.role, body.note or "Cash collected by the store")
+        note = "Cash payment collected"
+    else:
+        if body.action == "collected":
+            raise HTTPException(409, "This order is paid by GCash, Maya or bank transfer: verify the reference instead")
+        if o.payment.status != "pending_verification":
+            raise HTTPException(409, "There is no submitted payment to check")
+        if body.action == "verify":
+            logic.set_payment_status(db, o, "paid", principal.user_id, principal.role, body.note or "Reference found in the store's account")
+            note = "Payment verified"
+        else:
+            logic.set_payment_status(db, o, "payment_rejected", principal.user_id, principal.role,
+                                     body.note or "Reference not found in the store's account")
+            note = f"Payment not found: {body.note or 'please check the reference'}"
     o.history.append(logic.OrderStatusHistory(order_id=o.id, status=o.status, note=note, actor_user_id=principal.user_id,
                                               created_at=logic.now()))
     emit(db, "payment.reviewed", {**logic.order_event_payload(o), "payment_status": o.payment.status, "note": body.note},
@@ -550,6 +607,43 @@ def review_payment(order_id: int, body: PaymentReviewIn, request: Request, princ
     audit(db, logic.SERVICE, f"payment.{body.action}", principal, "order", o.id, {"note": body.note}, client_ip(request))
     db.commit()
     return order_out(o, detail=True)
+
+
+# ---------------------------------------------------------------- payments overview (admin, read-only)
+admin_only = require_roles("admin")
+
+
+@router.get("/manage/payments")
+def payments_overview(status: str | None = None, method: str | None = None, q: str | None = None,
+                      page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200),
+                      _: Principal = Depends(admin_only), db: Session = Depends(get_db)):
+    """Every payment across the marketplace, newest activity first, with counts per status.
+    Read-only: administrators monitor payments but cannot mark them paid."""
+    stmt = select(Payment, Order).join(Order, Order.id == Payment.order_id)
+    if status:
+        stmt = stmt.where(Payment.status.in_(status.split(",")))
+    if method:
+        stmt = stmt.where(Payment.method.in_(method.split(",")))
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(Order.order_number.ilike(like) | Order.store_name.ilike(like) | Order.customer_name.ilike(like)
+                          | Payment.reference.ilike(like))
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    counts = dict(db.execute(select(Payment.status, func.count()).group_by(Payment.status)).all())
+    rows = db.execute(stmt.order_by(Payment.updated_at.desc(), Payment.id.desc())
+                      .offset((page - 1) * page_size).limit(page_size)).all()
+    items = [{"order_id": o.id, "order_number": o.order_number, "store_name": o.store_name, "customer_name": o.customer_name,
+              "method": p.method, "amount": float(p.amount), "order_total": float(o.total), "amount_matches": p.amount == o.total,
+              "status": p.status, "verified": p.status in logic.PAID, "reference": p.reference, "order_status": o.status,
+              "order_status_label": logic.label(o.status, o.fulfillment_type), "created_at": p.created_at,
+              "updated_at": p.updated_at} for p, o in rows]
+    return {"items": items, "total": total, "page": page, "page_size": page_size, "status_counts": counts}
+
+
+@router.get("/manage/payments/{order_id}/history")
+def payment_history(order_id: int, principal: Principal = Depends(staff), db: Session = Depends(get_db)):
+    o = load_order(db, principal, order_id)
+    return [payment_event_out(e) for e in o.payment.events] if o.payment else []
 
 
 @router.get("/manage/reviews")

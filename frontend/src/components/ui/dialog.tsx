@@ -12,8 +12,8 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 bg-navy-950/40 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
-        <D.Content className={cn("fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200/70 bg-card p-5 shadow-lift data-[state=open]:animate-fade-in sm:p-6", max)}>
+        <D.Overlay className="fixed inset-0 z-50 bg-navy-950/40 backdrop-blur-[2px] data-[state=open]:animate-overlay-in" />
+        <D.Content className={cn("fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200/70 bg-card p-5 shadow-lift data-[state=open]:animate-pop-in sm:p-6", max)}>
           <div className="mb-4 pr-8">
             <D.Title className="font-display text-lg font-semibold text-heading">{title}</D.Title>
             {description && <D.Description className="mt-1 text-sm text-slate-500">{description}</D.Description>}

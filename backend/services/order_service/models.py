@@ -103,21 +103,60 @@ class OrderStatusHistory(Base):
     order: Mapped[Order] = relationship(back_populates="history")
 
 
+# Every value a payment status may take (also enforced by a database CHECK constraint, migration 0006).
+#   unpaid                cash on delivery / at pickup, not collected yet ("Pay on delivery")
+#   awaiting_payment      GCash / Maya / bank transfer chosen, customer has not sent a reference yet
+#   pending_verification  customer sent a reference; the store has not checked its account yet
+#   paid                  the store found the money in its own account, or collected the cash
+#   payment_rejected      the store could not find the payment (the customer may send a corrected reference)
+#   void                  order cancelled or rejected before any payment was confirmed
+#   expired               order cancelled because the store did not confirm in time, before payment was confirmed
+#   refund_pending        order cancelled after the payment was confirmed: the store owes a refund
+#   simulated_paid / refunded_simulated   placeholder values from the original sample data only; never "verified"
+PAYMENT_STATUSES = ("unpaid", "awaiting_payment", "pending_verification", "paid", "payment_rejected", "void", "expired",
+                    "refund_pending", "simulated_paid", "refunded_simulated")
+
+
 class Payment(TimestampMixin, Base):
-    """Simulated payment record. StockSync does NOT process real payments."""
+    """How an order is paid. EasyMart never holds money: e-wallet and bank payments go straight to the store,
+    and only the store's staff can confirm them (see logic.set_payment_status)."""
 
     __tablename__ = "payments"
-    __table_args__ = (CheckConstraint("method in ('cash','simulated_gcash','simulated_maya','simulated_card','simulated_ewallet','bank_transfer')", name="ck_pay_method"), S)
+    __table_args__ = (CheckConstraint("method in ('cash','simulated_gcash','simulated_maya','simulated_card','simulated_ewallet','bank_transfer')", name="ck_pay_method"),
+                      CheckConstraint("status in (" + ",".join(f"'{v}'" for v in PAYMENT_STATUSES) + ")", name="ck_pay_status"),
+                      CheckConstraint("amount >= 0", name="ck_pay_amount"), S)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.orders.id", ondelete="CASCADE"), unique=True)
     method: Mapped[str] = mapped_column(String(30), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    # unpaid | pending_verification (customer sent a reference) | paid (seller verified or cash collected)
-    # | payment_rejected | simulated_paid / refunded_simulated (older demo records) | void
     status: Mapped[str] = mapped_column(String(30), default="unpaid", nullable=False)
+    # Transaction reference from the customer's GCash / Maya / bank receipt. Unique per method among live
+    # payments (index uq_payment_reference, migration 0006), so one receipt cannot pay for two orders.
     reference: Mapped[str | None] = mapped_column(String(64))
     order: Mapped[Order] = relationship(back_populates="payment")
+    events: Mapped[list["PaymentEvent"]] = relationship(back_populates="payment", order_by="PaymentEvent.id",
+                                                        cascade="all, delete-orphan")
+
+
+class PaymentEvent(Base):
+    """Append-only history of every payment status change: who, when, from what, to what, and why."""
+
+    __tablename__ = "payment_events"
+    __table_args__ = S
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    payment_id: Mapped[int] = mapped_column(ForeignKey("orders.payments.id", ondelete="CASCADE"), index=True, nullable=False)
+    order_id: Mapped[int] = mapped_column(BigInteger, index=True, nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(30))
+    to_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(64))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    actor_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    actor_role: Mapped[str] = mapped_column(String(20), nullable=False)  # customer | owner | employee | system
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    payment: Mapped[Payment] = relationship(back_populates="events")
 
 
 class ProductReview(TimestampMixin, Base):

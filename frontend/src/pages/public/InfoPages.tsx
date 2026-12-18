@@ -19,9 +19,9 @@ export function About() {
   return (
     <div>
       <section className="container-page py-16">
-        <SectionHead eyebrow="About StockSync" title="Independent businesses, connected." sub="StockSync is a cloud platform that gives independent local stores a shared digital storefront without taking away their independence." />
+        <SectionHead eyebrow="About EasyMart" title="Independent businesses, connected." sub="EasyMart is a cloud platform that gives independent local stores a shared digital storefront without taking away their independence." />
         <div className="mx-auto mt-14 grid max-w-5xl gap-6 md:grid-cols-3">
-          {[[Store, "Independence first", "Each business controls its own products, prices, inventory, employees and orders. StockSync never mixes one store's data with another's."],
+          {[[Store, "Independence first", "Each business controls its own products, prices, inventory, employees and orders. EasyMart never mixes one store's data with another's."],
             [Network, "Connected availability", "Customers search one platform and see what every participating store has, right now."],
             [ShieldCheck, "Trustworthy by design", "Atomic stock reservations, role-based access and audit logs keep orders accurate and data private."]].map(([I, t, d]) => {
             const Icon = I as typeof Store;
@@ -33,7 +33,7 @@ export function About() {
         <div className="container-page grid gap-10 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold text-white">Built as a distributed system</h2>
-            <p className="mt-4 leading-relaxed text-white/70">StockSync runs as five independently deployable services: Identity & Business, Product Catalog, Inventory & Reservation, Order Management, and Analytics & Notifications. They communicate over REST for requests that need an immediate answer and through RabbitMQ events for everything else. Product search fans out across stores in parallel worker processes.</p>
+            <p className="mt-4 leading-relaxed text-white/70">EasyMart runs as five independently deployable services: Identity & Business, Product Catalog, Inventory & Reservation, Order Management, and Analytics & Notifications. They communicate over REST for requests that need an immediate answer and through RabbitMQ events for everything else. Product search fans out across stores in parallel worker processes.</p>
           </div>
           <div className="grid grid-cols-2 gap-3 text-sm">
             {["Identity & Business", "Product Catalog", "Inventory & Reservation", "Order Management", "Analytics & Notifications", "RabbitMQ + Celery workers"].map((s) => (
@@ -47,7 +47,7 @@ export function About() {
 }
 
 export function HowItWorks() {
-  const customer = [[Search, "Search", "Type what you need. StockSync searches all participating stores in parallel and shows matching products with price, stock status and last update time."],
+  const customer = [[Search, "Search", "Type what you need. EasyMart searches all participating stores in parallel and shows matching products with price, stock status and last update time."],
     [ShoppingCart, "Add to cart", "Pick the offer you like. Items from different stores are grouped; each store checks out separately."],
     [CheckCircle2, "Check out & reserve", "On checkout the Inventory Service atomically reserves your items. If stock ran out a moment ago, you'll know immediately and nothing is charged."],
     [Truck, "Pick up or receive", "Follow your order live: Pending → Confirmed → Preparing → Ready for Pickup / Out for Delivery → Completed."]];

@@ -1,15 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { imageForm } from "@/utils/image";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, Building2, CheckCircle2, Circle, Search, ShieldCheck, ShoppingBag, Store, User } from "lucide-react";
+import { AlertCircle, ArrowRight, Building2, CheckCircle2, Circle, Mail, Search, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/form";
 import { useLocations } from "@/components/shop";
 import { cn } from "@/utils/format";
-import { Logo } from "@/components/ui/logo";
-import { homeFor, roleForPath, useAuth } from "@/contexts/AuthContext";
+import { BrandLoader, Logo } from "@/components/ui/logo";
+import { destinationFor, useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage, identity } from "@/services/api";
 import type { Me } from "@/types";
 import { usePlans } from "./Pricing";
@@ -24,11 +24,11 @@ const BRAND_POINTS: [typeof Search, string, string][] = [
 /** Navy brand panel shown beside the narrow auth forms on large screens. */
 function BrandPanel() {
   return (
-    <div className="relative hidden overflow-hidden rounded-3xl bg-navy p-10 text-white lg:flex lg:flex-col lg:justify-between">
+    <div className="relative hidden animate-fade-in overflow-hidden rounded-3xl bg-navy p-10 text-white shadow-lift lg:flex lg:flex-col lg:justify-between">
       <div className="grid-bg absolute inset-0 opacity-20" aria-hidden />
       <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl" aria-hidden />
       <div className="relative">
-        <p className="text-sm font-semibold uppercase tracking-wider text-emerald-400">StockSync</p>
+        <Logo light />
         <h2 className="mt-3 text-3xl font-bold leading-tight text-white">Your local stores,<br />one search away.</h2>
       </div>
       <ul className="relative mt-10 space-y-6">
@@ -46,9 +46,9 @@ function BrandPanel() {
 
 function AuthShell({ title, subtitle, children, wide }: { title: string; subtitle: ReactNode; children: ReactNode; wide?: boolean }) {
   const form = (
-    <div className="w-full">
-      <div className={cn("mb-6 text-center", !wide && "lg:text-left")}><h1 className="text-2xl font-bold sm:text-[28px]">{title}</h1><p className="mt-1.5 text-sm text-slate-500">{subtitle}</p></div>
-      <Card className="p-6 shadow-lift sm:p-8">{children}</Card>
+    <div className="w-full animate-fade-in">
+      <div className={cn("mb-6 text-center", !wide && "lg:text-left")}><h1 className="text-2xl font-bold sm:text-[28px]">{title}</h1><p className="mt-1.5 text-sm leading-relaxed text-slate-500">{subtitle}</p></div>
+      <Card className="rounded-2xl p-6 shadow-lift sm:p-8">{children}</Card>
     </div>
   );
   if (wide) {
@@ -59,8 +59,11 @@ function AuthShell({ title, subtitle, children, wide }: { title: string; subtitl
     );
   }
   return (
-    <div className="grid min-h-[calc(100vh-4rem)] place-items-center bg-surface px-4 py-12">
-      <div className="grid w-full max-w-5xl items-stretch gap-10 lg:grid-cols-2">
+    <div className="relative isolate grid min-h-[calc(100vh-4rem)] place-items-center overflow-hidden bg-surface px-4 py-10 sm:py-14">
+      {/* Soft brand-coloured glow behind the form: decoration only. */}
+      <div className="pointer-events-none absolute -left-40 top-0 -z-10 h-[28rem] w-[28rem] rounded-full bg-primary/10 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -bottom-40 right-0 -z-10 h-[26rem] w-[26rem] rounded-full bg-navy-300/20 blur-3xl" aria-hidden />
+      <div className="grid w-full max-w-5xl items-stretch gap-8 lg:grid-cols-2 lg:gap-12">
         <BrandPanel />
         <div className="mx-auto flex w-full max-w-md items-center">{form}</div>
       </div>
@@ -82,73 +85,70 @@ function PasswordChecklist({ value }: { value: string }) {
   );
 }
 
-const DEMO: [typeof Search, string, string][] = [[ShoppingBag, "Customer", "juan@example.com"], [Building2, "Business owner", "owner@lolainday.ph"], [User, "Employee", "staff1@lolainday.ph"], [ShieldCheck, "Admin", "admin@stocksync.ph"]];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Login() {
-  const { login, logout, me } = useAuth();
-  const [switching, setSwitching] = useState(false);
+  const { login, me, loading } = useAuth();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const submit = async (e?: { preventDefault: () => void }, creds?: [string, string]) => {
-    e?.preventDefault();
+  const [touched, setTouched] = useState(false);
+  const emailErr = !email.trim() ? "Enter your email address." : !EMAIL_RE.test(email.trim()) ? "Enter a valid email address, like name@example.com." : "";
+  const passwordErr = !password ? "Enter your password." : "";
+
+  // Still asking the server who is logged in: show nothing rather than flash the form.
+  if (loading) return <BrandLoader className="min-h-[calc(100vh-4rem)] bg-surface" />;
+  // Already signed in (including right after a successful login): go to this account's dashboard.
+  if (me) return <Navigate to={destinationFor(me.user.role, sp.get("next"))} replace />;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (emailErr || passwordErr) return;
     setBusy(true); setErr("");
     try {
-      const user = await login(creds?.[0] ?? email, creds?.[1] ?? password);
-      // Only follow `next` if it belongs to this account's role: an admin is never sent to a customer page
-      // (or the other way round) just because the previous account left that link behind.
-      const next = sp.get("next");
-      const nextRole = next && next.startsWith("/") && !next.startsWith("//") ? roleForPath(next) : undefined;
-      nav(next && nextRole !== undefined && (nextRole === null || nextRole === user.user.role) ? next : homeFor(user.user.role), { replace: true });
+      const user = await login(email.trim(), password);
+      nav(destinationFor(user.user.role, sp.get("next")), { replace: true });
       toast.success(`Welcome back, ${user.user.full_name.split(" ")[0]}!`);
     } catch (ex) { setErr(errorMessage(ex)); setPassword(""); } finally { setBusy(false); }
   };
-  // Already signed in: say who, and offer to continue or to sign out first. Never log in silently.
-  if (me) {
-    return (
-      <AuthShell title="You're already logged in" subtitle={<>Signed in as <b className="text-heading">{me.user.full_name}</b> ({me.user.email})</>}>
-        <div className="space-y-3">
-          <Button className="w-full" size="lg" onClick={() => nav(homeFor(me.user.role), { replace: true })}>Continue as {me.user.full_name.split(" ")[0]}<ArrowRight /></Button>
-          <Button className="w-full" size="lg" variant="outline" loading={switching}
-            onClick={async () => { setSwitching(true); try { await logout(); setEmail(""); setPassword(""); toast.success("Logged out. You can sign in with another account."); } catch (ex) { toast.error(errorMessage(ex, "Couldn't log out. Check your connection and try again.")); } finally { setSwitching(false); } }}>
-            Log out and use another account</Button>
-        </div>
-      </AuthShell>
-    );
-  }
+
   return (
-    <AuthShell title="Log in to StockSync" subtitle={<>New here? <Link to="/register" className="font-medium text-emerald-700 hover:underline">Create an account</Link></>}>
-      <form onSubmit={submit} className="space-y-4">
-        <Field label="Email" htmlFor="email"><Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></Field>
-        <Field label="Password" htmlFor="password"><PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        {err && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{err}</p>}
-        <Button type="submit" className="w-full" size="lg" loading={busy}>Log in</Button>
+    <AuthShell title="Welcome back" subtitle={<>Log in to your EasyMart account. New here? <Link to="/register" className="font-medium text-primary hover:underline">Create an account</Link></>}>
+      <form onSubmit={submit} noValidate className="space-y-5" aria-describedby={err ? "login-error" : undefined}>
+        <Field label="Email address" htmlFor="email" error={touched ? emailErr : undefined}>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <Input id="email" type="email" inputMode="email" autoComplete="email" autoFocus value={email} placeholder="you@example.com"
+              aria-invalid={touched && !!emailErr} className={cn("h-11 pl-9", touched && emailErr && "border-red-400 focus:border-red-500 focus:ring-red-500/20")}
+              onChange={(e) => { setEmail(e.target.value); setErr(""); }} />
+          </div>
+        </Field>
+        <Field label="Password" htmlFor="password" error={touched ? passwordErr : undefined}>
+          <PasswordInput id="password" autoComplete="current-password" value={password} aria-invalid={touched && !!passwordErr}
+            className={cn("h-11", touched && passwordErr && "border-red-400 focus:border-red-500 focus:ring-red-500/20")}
+            onChange={(e) => { setPassword(e.target.value); setErr(""); }} />
+        </Field>
+        {err && (
+          <p id="login-error" className="flex animate-fade-in items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{err}
+          </p>
+        )}
+        <Button type="submit" className="w-full hover:-translate-y-px hover:shadow-lift" size="lg" loading={busy}>{busy ? "Logging in…" : "Log in"}{!busy && <ArrowRight />}</Button>
       </form>
-      <div className="mt-6 border-t border-slate-100 pt-5">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Try a demo account</p>
-          <p className="text-[11px] text-slate-400">password <code className="rounded bg-slate-100 px-1 text-slate-600">Demo@1234</code></p>
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {DEMO.map(([Icon, role, mail]) => (
-            <button key={mail} type="button" disabled={busy} onClick={() => submit(undefined, [mail, "Demo@1234"])}
-              className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-card p-2.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 disabled:pointer-events-none disabled:opacity-50">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-sky-soft text-heading transition group-hover:bg-emerald-100 group-hover:text-emerald-400"><Icon className="h-4 w-4" /></span>
-              <span className="min-w-0"><span className="block text-sm font-semibold text-heading">{role}</span><span className="block truncate text-[11px] text-slate-500">{mail}</span></span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
+        Own a store in Biliran? <Link to="/register/business" className="font-medium text-primary hover:underline">Register your business</Link>
+      </p>
     </AuthShell>
   );
 }
 
 export function RegisterChoice() {
   return (
-    <AuthShell title="Create your StockSync account" subtitle={<>Already have one? <Link to="/login" className="font-medium text-emerald-700 hover:underline">Log in</Link></>} wide>
+    <AuthShell title="Create your EasyMart account" subtitle={<>Already have one? <Link to="/login" className="font-medium text-emerald-700 hover:underline">Log in</Link></>} wide>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[["/register/customer", ShoppingBag, "I'm a customer", "Discover products from local stores, compare prices and order for pickup or delivery."],
           ["/register/business", Building2, "I own a business", "List your products, manage inventory and receive orders from customers nearby."]].map(([to, I, t, d]) => {
@@ -226,7 +226,7 @@ export function RegisterBusiness() {
     } catch (ex) { setErr(errorMessage(ex)); } finally { setBusy(false); }
   };
   if (done) return (
-    <AuthShell title="Application submitted" subtitle="Thank you for registering with StockSync.">
+    <AuthShell title="Application submitted" subtitle="Thank you for registering with EasyMart.">
       <div className="text-center"><CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
         <p className="mt-4 text-slate-600">Your business is now <b>Pending</b> review. You can set up your store and products while you wait; they'll appear in the marketplace once an administrator approves your application.</p>
         <Button className="mt-6 w-full" onClick={() => nav("/business")}>Go to my dashboard</Button></div>
@@ -241,7 +241,7 @@ export function RegisterBusiness() {
             <Field label="Business name" htmlFor="bn"><Input id="bn" required minLength={2} value={f.business_name} onChange={set("business_name")} /></Field>
             <Field label="Business category" htmlFor="bc"><Select id="bc" value={f.business_category} onChange={set("business_category")}>{CATS.map((c) => <option key={c}>{c}</option>)}</Select></Field>
           </div>
-          <p className="rounded-lg bg-sky-soft p-3 text-sm text-slate-700">StockSync lists only businesses physically located in Biliran Province. An administrator verifies your address and store photos before your store is shown to customers.</p>
+          <p className="rounded-lg bg-sky-soft p-3 text-sm text-slate-700">EasyMart lists only businesses physically located in Biliran Province. An administrator verifies your address and store photos before your store is shown to customers.</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Municipality" htmlFor="ci"><Select id="ci" required value={f.city} onChange={set("city")}><option value="">Choose…</option>{loc?.municipalities.map((m) => <option key={m.name}>{m.name}</option>)}</Select></Field>
             <Field label="Barangay" htmlFor="brgy"><Input id="brgy" required minLength={2} value={f.barangay} onChange={set("barangay")} placeholder="e.g. Caraycaray" /></Field>

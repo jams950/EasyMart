@@ -60,11 +60,11 @@ export function ShopHome({ productBase, storeBase, listBase, storesHref, categor
   const where = city ? ` in ${city}` : "";
 
   const welcome = (
-    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-[#1B3A5E] to-[#0B7F94] px-6 py-8 text-white shadow-lift sm:px-10 sm:py-10">
-      <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-[#16B8D4]/30 blur-3xl" aria-hidden />
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-[#065F46] to-[#059669] px-6 py-8 text-white shadow-lift sm:px-10 sm:py-10">
+      <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-[#34D399]/25 blur-3xl" aria-hidden />
       <img src={illustration("delivery")} alt="" aria-hidden className="pointer-events-none absolute -bottom-2 right-6 hidden h-36 w-36 drop-shadow-2xl md:block" />
       <div className="relative max-w-xl">
-        <p className="text-sm font-medium text-white/80">{me ? <>{greeting()}, <b className="text-white">{me.user.full_name.split(" ")[0]}</b></> : "Welcome to StockSync"}</p>
+        <p className="text-sm font-medium text-white/80">{me ? <>{greeting()}, <b className="text-white">{me.user.full_name.split(" ")[0]}</b></> : "Welcome to EasyMart"}</p>
         <h1 className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">Shop local. Shop Biliran.</h1>
         <p className="mt-2 text-white/80">Groceries, household needs and more from independent stores near you, in one cart.</p>
         <div className="mt-5 flex flex-wrap gap-2">
@@ -92,7 +92,7 @@ export function ShopHome({ productBase, storeBase, listBase, storesHref, categor
             <QuickTile to="/app/discover" icon={PlayCircle} tone="bg-sky-soft text-primary" title="Discover" text="Videos and trending finds" />
           </> : <>
             <QuickTile to="/register/customer" icon={Users} tone="bg-sky-soft text-primary" title="Create an account" text="Save favourites and track orders" />
-            <QuickTile to="/register/business" icon={StoreIcon} tone="bg-emerald-50 text-emerald-700" title="Sell on StockSync" text="Open your store online" />
+            <QuickTile to="/register/business" icon={StoreIcon} tone="bg-emerald-50 text-emerald-700" title="Sell on EasyMart" text="Open your store online" />
           </>}
         </div>
       </div>
@@ -131,7 +131,7 @@ export function ShopHome({ productBase, storeBase, listBase, storesHref, categor
         <Card className="mt-10"><EmptyState icon={MapPin}
           title={city ? `No verified stores in ${city} yet` : "No verified Biliran stores yet"}
           description={city ? "Choose another municipality above, or browse all of Biliran."
-            : "StockSync only lists real local businesses after checking their location and photos of the actual store. Own a store in Biliran? Register it to be listed."}
+            : "EasyMart only lists real local businesses after checking their location and photos of the actual store. Own a store in Biliran? Register it to be listed."}
           action={!city ? <Button variant="outline" asChild><Link to="/register/business">Register your store</Link></Button> : undefined} /></Card>
       )}
     </div>
@@ -289,7 +289,7 @@ function AddressForm({ initial, onSaved, onCancel }: { initial?: Address; onSave
       <Field label="Barangay" htmlFor="a-brgy" error={e("barangay")}><Input id="a-brgy" value={f.barangay} onChange={(ev) => setF({ ...f, barangay: ev.target.value })} placeholder="e.g. Caraycaray" /></Field>
       <Field label="Purok / street / house no." htmlFor="a-street" error={e("street")}><Input id="a-street" value={f.street} onChange={(ev) => setF({ ...f, street: ev.target.value })} placeholder="e.g. Purok 3, Rizal St." autoComplete="street-address" /></Field>
       <Field label="Landmark (optional)" htmlFor="a-land" className="sm:col-span-2"><Input id="a-land" value={f.landmark} onChange={(ev) => setF({ ...f, landmark: ev.target.value })} placeholder="e.g. beside the chapel" /></Field>
-      <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-cyan-600" checked={f.is_default} onChange={(ev) => setF({ ...f, is_default: ev.target.checked })} />Use as my default address</label>
+      <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={f.is_default} onChange={(ev) => setF({ ...f, is_default: ev.target.checked })} />Use as my default address</label>
       <div className="flex justify-end gap-2 sm:col-span-2">{onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>}<Button type="submit" loading={m.isPending}>Save address</Button></div>
     </form>
   );
@@ -434,7 +434,7 @@ export function CartPage() {
 }
 
 function Check({ on, onChange, label, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
-  return <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer rounded border-slate-300 accent-cyan-600 disabled:cursor-not-allowed disabled:opacity-40" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />;
+  return <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer rounded border-slate-300 accent-emerald-600 disabled:cursor-not-allowed disabled:opacity-40" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />;
 }
 
 /* ================================================================== checkout (one place, one order per store) */
@@ -548,7 +548,7 @@ export function CheckoutPage() {
                 <div className="space-y-3">
                   {addresses.data?.map((a) => (
                     <label key={a.id} className={cn("flex cursor-pointer gap-3 rounded-xl border p-3 transition", addrId === a.id ? "border-primary bg-sky-soft/60 ring-1 ring-primary" : "border-slate-200 hover:border-slate-300")}>
-                      <input type="radio" name="addr" className="mt-1 h-4 w-4 accent-cyan-600" checked={addrId === a.id} onChange={() => setAddrId(a.id)} />
+                      <input type="radio" name="addr" className="mt-1 h-4 w-4 accent-emerald-600" checked={addrId === a.id} onChange={() => setAddrId(a.id)} />
                       <span className="text-sm"><b className="text-heading">{a.label}</b>{a.is_default && <Badge tone="blue" className="ml-2">Default</Badge>}<span className="block text-heading">{a.recipient_name} · <span className="num">{a.phone}</span></span><span className="block text-slate-600">{formatAddress(a)}</span></span>
                     </label>
                   ))}

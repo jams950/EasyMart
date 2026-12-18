@@ -3,7 +3,7 @@ import { cn } from "@/utils/format";
 
 /*
  * Payment options with the real service logos (from Wikimedia Commons; see /payment-logos/SOURCES.txt).
- * Logos only identify the option. StockSync does not move money: an e-wallet or bank payment is sent by the
+ * Logos only identify the option. EasyMart does not move money: an e-wallet or bank payment is sent by the
  * customer to the store's own account, and the store verifies the reference number before the order completes.
  * Each option has its brand colour for the selected border and check mark, and a light tile behind the logo.
  */
@@ -13,7 +13,7 @@ export const PAYMENT_OPTIONS: Option[] = [
   { value: "cash", label: "Cash on Delivery", note: "Pay in cash on delivery or at pickup", color: "#E58A24", bg: "#FFF4E5", logos: [] },
   { value: "simulated_gcash", label: "GCash", note: "Send to the store, then enter the reference", color: "#007DFE", bg: "#EAF4FF", logos: [{ src: "/payment-logos/gcash.svg", alt: "GCash" }] },
   { value: "simulated_maya", label: "Maya", note: "Send to the store, then enter the reference", color: "#00A86B", bg: "#E7F8F0", logos: [{ src: "/payment-logos/maya.svg", alt: "Maya" }] },
-  { value: "bank_transfer", label: "Bank Transfer", note: "Transfer to the store, then enter the reference", color: "#142B4A", bg: "#EDF2F8", logos: [] },
+  { value: "bank_transfer", label: "Bank Transfer", note: "Transfer to the store, then enter the reference", color: "#064E3B", bg: "#EDF2F8", logos: [] },
 ];
 
 /** E-wallet and bank payments need a reference number that the store checks. */
@@ -45,7 +45,7 @@ export function PaymentOptions({ value, onChange }: { value: string; onChange: (
       </div>
       <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-inset ring-amber-200">
         <ShieldCheck className="mt-px h-4 w-4 shrink-0" />
-        <span>StockSync never takes your money. For GCash, Maya or bank transfer, pay the store directly and enter your reference number. The store checks it before your order is completed, and you're notified when it's verified.</span>
+        <span>EasyMart never takes your money. For GCash, Maya or bank transfer, pay the store directly and enter your reference number. The store checks it before your order is completed, and you're notified when it's verified.</span>
       </p>
     </div>
   );

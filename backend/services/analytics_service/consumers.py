@@ -166,7 +166,7 @@ def handle(event: dict) -> str:
             ok = p["status"] == "approved"
             _notify(db, pending, business_id=p["business_id"], store_id=p["store_id"], kind="store_review",
                     title=f"Store {'verified' if ok else 'needs changes'}: {p['store_name']}",
-                    body="Your store is now listed on StockSync." if ok else (p.get("note") or "Check your store details."),
+                    body="Your store is now listed on EasyMart." if ok else (p.get("note") or "Check your store details."),
                     link="/business/stores")
         elif et == "photo.reported":
             _notify(db, pending, kind="admin_photo_report", title=f"Photo reported: {p['name']}",
@@ -177,7 +177,7 @@ def handle(event: dict) -> str:
                     body=f"Only {p['available_quantity']} left (alert threshold {p['threshold']}).",
                     link="/business/inventory")
         elif et == "business.status_changed":
-            msgs = {"approved": ("Your business is approved! 🎉", "Your products are now visible in the StockSync marketplace."),
+            msgs = {"approved": ("Your business is approved! 🎉", "Your products are now visible in the EasyMart marketplace."),
                     "rejected": ("Business application not approved", p.get("reason") or "Please contact support."),
                     "suspended": ("Business suspended", p.get("reason") or "Please contact support.")}
             if p["status"] in msgs:

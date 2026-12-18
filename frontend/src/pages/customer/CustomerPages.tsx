@@ -19,6 +19,7 @@ import { CategoryGrid } from "@/components/CategoryTiles";
 import { MarketplaceView, ProductDetailView, StoreDetailView, StoreDirectoryView } from "@/components/marketplace";
 import { cn, formatDate, formatPeso, titleCase } from "@/utils/format";
 import { paymentLabel } from "@/utils/format";
+import { PaymentHistory } from "@/components/PaymentHistory";
 
 export const CustomerMarketplace = () => <MarketplaceView base="/app/products" />;
 export const CustomerSearch = () => <MarketplaceView base="/app/products" title="Search Products" />;
@@ -44,7 +45,7 @@ const STATUS_FAMILY: Record<string, { color: string; label: string }> = {
   pending: { color: "#2563EB", label: "Active" }, confirmed: { color: "#2563EB", label: "Active" },
   preparing: { color: "#8B5CF6", label: "Processing" },
   ready_for_pickup: { color: "#D97706", label: "Ready" }, out_for_delivery: { color: "#D97706", label: "On the way" },
-  completed: { color: "#20A779", label: "Completed" },
+  completed: { color: "#059669", label: "Completed" },
   cancelled: { color: "#E5484D", label: "Cancelled" }, rejected: { color: "#E5484D", label: "Rejected" },
 };
 const CANCELLABLE = ["pending", "confirmed"];
@@ -67,7 +68,7 @@ export function MyOrders() {
         <Card className="overflow-hidden">
           <div className="flex flex-col items-center px-6 py-14 text-center">
             <div className="relative mb-2">
-              <span className="absolute inset-0 m-auto h-36 w-36 rounded-full bg-gradient-to-br from-blue-100 to-teal-100 blur-xl" aria-hidden />
+              <span className="absolute inset-0 m-auto h-36 w-36 rounded-full bg-gradient-to-br from-emerald-100 to-lime-100 blur-xl" aria-hidden />
               <img src={illustration("empty-orders")} alt="" aria-hidden className="relative h-36 w-36 drop-shadow-xl" />
             </div>
             <h2 className="text-2xl font-bold">No orders yet!</h2>
@@ -327,7 +328,10 @@ function PaymentCard({ o, onUpdated }: { o: Order; onUpdated: (r: Order) => void
       <CardContent className="space-y-3 text-sm">
         <p className="flex justify-between"><span className="text-slate-500">Method</span><b className="text-heading">{paymentLabel(p.method)}</b></p>
         {p.reference && <p className="flex justify-between"><span className="text-slate-500">Reference</span><span className="font-mono text-heading">{p.reference}</span></p>}
-        {p.method === "cash" && <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Pay <b className="num">{formatPeso(o.total)}</b> in cash {o.fulfillment_type === "delivery" ? "when your order arrives" : "when you pick it up"}.</p>}
+        {p.method === "cash" && p.status === "unpaid" && <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Pay <b className="num">{formatPeso(o.total)}</b> in cash {o.fulfillment_type === "delivery" ? "when your order arrives" : "when you pick it up"}. The store records it as paid when they receive the cash.</p>}
+        {p.status === "paid" && <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">{p.method === "cash" ? "The store recorded your cash payment." : "The store confirmed your payment in its account."}</p>}
+        {p.status === "refund_pending" && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">This order was cancelled after your payment was confirmed. The store owes you a refund; contact them if you haven't received it.</p>}
+        {p.status === "expired" && <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">The store did not confirm this order in time, so it was cancelled. If you already sent money, contact the store for a refund.</p>}
         {p.status === "payment_rejected" && <p className="rounded-lg bg-red-50 p-3 text-xs text-red-700" role="alert">The store couldn't find this payment. Check the reference number and send it again, or contact the store.</p>}
         {editable && (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (ref.trim().length >= 4) submit.mutate(); }}>
@@ -336,7 +340,8 @@ function PaymentCard({ o, onUpdated }: { o: Order; onUpdated: (r: Order) => void
             </Field>
           </form>
         )}
-        {p.status === "pending_verification" && <p className="text-xs text-slate-500">The store is checking your payment. You'll get a notification once it's verified.</p>}
+        {p.status === "pending_verification" && <p className="text-xs text-slate-500">The store is checking your payment. Sending a reference does not mark the order paid: it shows as paid only after the store finds the money in its account.</p>}
+        <PaymentHistory events={o.payment_history} />
       </CardContent>
     </Card>
   );

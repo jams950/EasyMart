@@ -131,11 +131,11 @@ export function RatingSold({ avg, count, sold, className }: { avg?: number | nul
 export function PriceTag({ price, was, pct, size = "md", after }: { price: number; was?: number | null; pct?: number | null; size?: "sm" | "md" | "lg"; after?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className={cn("num font-display font-bold", was ? "text-coral" : "text-heading", { sm: "text-base sm:text-lg", md: "text-lg sm:text-xl", lg: "text-4xl" }[size])}>{formatPeso(price)}{after}</p>
+      <p className={cn("num font-display font-bold", was ? "text-orange-700 dark:text-orange-400" : "text-navy dark:text-emerald-300", { sm: "text-base sm:text-lg", md: "text-lg sm:text-xl", lg: "text-4xl" }[size])}>{formatPeso(price)}{after}</p>
       {was ? (
         <p className={cn("flex items-center gap-1.5", size === "lg" ? "mt-1 text-sm" : "text-[11px] sm:text-xs")}>
           <s className="num text-slate-400">{formatPeso(was)}</s>
-          {pct ? <span className="num rounded bg-amber-100 px-1 font-bold text-amber-800 dark:bg-amber-900">-{pct}%</span> : null}
+          {pct ? <span className="num rounded bg-orange-100 px-1 font-bold text-orange-800 dark:bg-orange-900 dark:text-orange-200">-{pct}%</span> : null}
         </p>
       ) : null}
     </div>
@@ -149,7 +149,7 @@ export function ShareButton({ title, path, className }: { title: string; path: s
     // Public link, so anyone it's sent to can open it without an account.
     const url = new URL(path.replace(/^\/app\//, "/"), location.origin).toString();
     try {
-      if (navigator.share) { await navigator.share({ title, text: `${title} on StockSync`, url }); return; }
+      if (navigator.share) { await navigator.share({ title, text: `${title} on EasyMart`, url }); return; }
       await navigator.clipboard.writeText(url);
       toast.success("Link copied. Paste it anywhere to share.");
     } catch (e) { if ((e as Error)?.name !== "AbortError") toast.error("Could not share this link"); }
@@ -288,14 +288,14 @@ export function Shelf<T extends Listing | SearchHit>({ title, subtitle, icon: Ic
 /* ------------------------------------------------------------------ promo carousel */
 
 const TONES: Record<Banner["tone"], string> = {
-  navy: "from-navy via-[#1B3A5E] to-[#0B7F94] text-white",
-  cyan: "from-[#0B7F94] to-[#16B8D4] text-white",
-  amber: "from-[#F59E0B] to-[#FFB547] text-[#142B4A]",
-  green: "from-[#16835D] to-[#20A779] text-white",
+  navy: "from-navy via-[#065F46] to-[#059669] text-white",
+  cyan: "from-[#0F766E] to-[#0D9488] text-white",
+  amber: "from-[#F59E0B] to-[#FDBA74] text-[#431407]",
+  green: "from-[#047857] to-[#059669] text-white",
   coral: "from-[#E0533A] to-[#F36B4A] text-white",
 };
 
-/** Admin-managed slides. `fallback` is shown when no banner is live (StockSync's own welcome slide, not a fake promo). */
+/** Admin-managed slides. `fallback` is shown when no banner is live (EasyMart's own welcome slide, not a fake promo). */
 export function BannerCarousel({ fallback }: { fallback: ReactNode }) {
   const { data } = useQuery({ queryKey: ["banners"], queryFn: () => get<Banner[]>(catalog("/banners")), staleTime: 5 * 60_000 });
   const [i, setI] = useState(0);
@@ -364,7 +364,7 @@ export function PhotoNotice({ url, className }: { url?: string | null; className
 
 /** Shown next to a store's own product photo. */
 export function SellerPhotoBadge() {
-  return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800"><ShieldCheck className="h-3 w-3" aria-hidden />Store's own photo, checked by StockSync</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800"><ShieldCheck className="h-3 w-3" aria-hidden />Store's own photo, checked by EasyMart</span>;
 }
 
 const REPORT_REASONS = [

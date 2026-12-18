@@ -23,12 +23,12 @@ export function PublicLayout() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  useEffect(() => { setOpen(false); window.scrollTo({ top: 0 }); }, [pathname]);
+  useEffect(() => { setOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }, [pathname]);
   return (
     <div className="flex min-h-screen flex-col bg-card">
       <header className={cn("sticky top-0 z-40 border-b bg-card/85 backdrop-blur transition-shadow", scrolled ? "border-slate-200 shadow-card" : "border-slate-200/70")}>
         <div className="container-page flex h-16 items-center justify-between gap-4">
-          <Link to="/" aria-label="StockSync home"><Logo /></Link>
+          <Link to="/" aria-label="EasyMart home"><Logo /></Link>
           <nav className="hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn(
@@ -59,7 +59,7 @@ export function PublicLayout() {
           </div>
         )}
       </header>
-      <main className="flex-1"><Outlet /></main>
+      <main className="flex-1"><div key={pathname} className="animate-page-in"><Outlet /></div></main>
       <Footer />
     </div>
   );
@@ -69,14 +69,14 @@ function Footer() {
   const cols = [
     { h: "Marketplace", l: [["Explore stores", "/stores"], ["Products", "/products"], ["How it works", "/how-it-works"]] },
     { h: "For business", l: [["Register your business", "/register/business"], ["Pricing", "/pricing"], ["Business login", "/login"]] },
-    { h: "Company", l: [["About StockSync", "/about"], ["Contact", "/contact"], ["Accessibility", "/accessibility"], ["Photo credits", "/photo-credits"]] },
+    { h: "Company", l: [["About EasyMart", "/about"], ["Contact", "/contact"], ["Accessibility", "/accessibility"], ["Photo credits", "/photo-credits"]] },
   ];
   return (
     <footer className="bg-navy text-white/70">
       <div className="container-page grid gap-10 py-14 md:grid-cols-5">
         <div className="md:col-span-2">
           <Logo light />
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">Independent businesses stay independent. StockSync connects their product availability and ordering in one shared platform.</p>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">Independent businesses stay independent. EasyMart connects their product availability and ordering in one shared platform.</p>
         </div>
         {cols.map((c) => (
           <div key={c.h}>
@@ -87,7 +87,7 @@ function Footer() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col justify-between gap-2 py-5 text-xs text-slate-500 sm:flex-row">
-          <span>© {new Date().getFullYear()} StockSync. Demo environment: all businesses, customers and payments are simulated.</span>
+          <span>© {new Date().getFullYear()} EasyMart. Demo only. Stores are not yet partners. Prices are samples.</span>
           <span>Made for local retail in Naval, Biliran</span>
         </div>
       </div>

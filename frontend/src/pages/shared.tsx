@@ -183,7 +183,7 @@ export function AccessibilitySettings() {
 export function AccessibilityPage({ standalone }: { standalone?: boolean }) {
   return (
     <div className={cn(standalone && "container-page max-w-3xl py-12")}>
-      <PageHeader title="Display & Accessibility" description="Make StockSync easier to read and use. Your choices apply to every page on this device." />
+      <PageHeader title="Display & Accessibility" description="Make EasyMart easier to read and use. Your choices apply to every page on this device." />
       <AccessibilitySettings />
     </div>
   );

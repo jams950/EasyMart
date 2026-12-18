@@ -21,7 +21,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 
 export function StatCard({ label, value, icon: Icon, change, hint, loading }: { label: string; value: ReactNode; icon?: LucideIcon; change?: number | null; hint?: string; loading?: boolean }) {
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-card p-5 shadow-card">
+    <div className="stat-card animate-rise rounded-xl border border-slate-200/80 bg-card p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{label}</p>
         {Icon && <span className="rounded-lg bg-sky-soft p-2 text-heading"><Icon className="h-4 w-4" /></span>}

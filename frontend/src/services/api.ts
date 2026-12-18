@@ -25,8 +25,8 @@ export function errorMessage(err: unknown, fallback = "Something went wrong. Ple
   // The Vite dev proxy / nginx answers 500/502/504 with no JSON body when the backend
   // service behind it isn't running.
   if (e?.response && e.response.status >= 500 && !d)
-    return "The StockSync server isn't responding. Make sure the backend services are running (see README → Local development).";
-  if (e?.code === "ERR_NETWORK") return "Cannot reach StockSync. Check your connection.";
+    return "The EasyMart server isn't responding. Make sure the backend services are running (see README → Local development).";
+  if (e?.code === "ERR_NETWORK") return "Cannot reach EasyMart. Check your connection.";
   return fallback;
 }
 

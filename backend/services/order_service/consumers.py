@@ -19,6 +19,8 @@ def handle(event: dict) -> str:
             if o and o.status == "pending" and o.reservation_status == "reserved":
                 o.reservation_status = "expired"
                 logic.record_status(db, o, "cancelled", "Store did not confirm in time; reservation expired", None)
+                # An unconfirmed payment ends as EXPIRED (a confirmed one becomes a refund the store owes).
+                logic.close_payment(db, o, "Store did not confirm in time; reservation expired", expired=True)
                 db.flush()
                 emit(db, "order.status_changed", logic.order_event_payload(o), logic.SERVICE)
         db.commit()

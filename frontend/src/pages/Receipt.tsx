@@ -29,13 +29,13 @@ export function OrderReceipt({ back }: { back: string }) {
           <div><Logo /><p className="mt-2 text-xs text-slate-500">Biliran's local marketplace</p></div>
           <div className="text-right">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Order receipt</p>
-            <p className="font-mono text-lg font-bold text-[#142B4A]">{o.order_number}</p>
+            <p className="font-mono text-lg font-bold text-[#064E3B]">{o.order_number}</p>
             <p className="text-xs text-slate-500">{formatDate(o.created_at, true)}</p>
           </div>
         </header>
         <section className="grid gap-4 border-b border-slate-200 py-5 text-sm sm:grid-cols-2">
-          <div><p className="text-xs font-semibold uppercase text-slate-500">Sold by</p><p className="font-semibold text-[#142B4A]">{o.store_name}</p></div>
-          <div><p className="text-xs font-semibold uppercase text-slate-500">Customer</p><p className="font-semibold text-[#142B4A]">{o.customer_name}</p>{o.customer_phone && <p>{o.customer_phone}</p>}</div>
+          <div><p className="text-xs font-semibold uppercase text-slate-500">Sold by</p><p className="font-semibold text-[#064E3B]">{o.store_name}</p></div>
+          <div><p className="text-xs font-semibold uppercase text-slate-500">Customer</p><p className="font-semibold text-[#064E3B]">{o.customer_name}</p>{o.customer_phone && <p>{o.customer_phone}</p>}</div>
           <div><p className="text-xs font-semibold uppercase text-slate-500">{o.fulfillment_type === "delivery" ? "Deliver to" : "Fulfilment"}</p><p>{o.fulfillment_type === "delivery" ? o.delivery_address : `Pickup at ${o.store_name}`}</p>{o.notes && <p className="mt-1 text-xs text-slate-500">Instructions: {o.notes}</p>}</div>
           <div><p className="text-xs font-semibold uppercase text-slate-500">Status</p><p>{o.status_label}</p></div>
         </section>
@@ -50,12 +50,12 @@ export function OrderReceipt({ back }: { back: string }) {
         <div className="ml-auto mt-4 w-full max-w-xs space-y-1.5 text-sm">
           <p className="flex justify-between"><span className="text-slate-500">Subtotal</span><span className="num">{formatPeso(o.subtotal)}</span></p>
           <p className="flex justify-between"><span className="text-slate-500">Delivery fee</span><span className="num">{formatPeso(o.delivery_fee)}</span></p>
-          <p className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-[#142B4A]"><span>Total</span><span className="num">{formatPeso(o.total)}</span></p>
+          <p className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-[#064E3B]"><span>Total</span><span className="num">{formatPeso(o.total)}</span></p>
         </div>
         <section className="mt-6 rounded-xl bg-slate-50 p-4 text-sm">
           <p><span className="text-slate-500">Payment:</span> <b>{paymentLabel(o.payment?.method)}</b> · {titleCase(o.payment?.status ?? "unpaid")}{o.payment?.reference ? <> · Ref <span className="font-mono">{o.payment.reference}</span></> : null}</p>
         </section>
-        <footer className="mt-8 text-center text-xs text-slate-400">Thank you for shopping local with StockSync.</footer>
+        <footer className="mt-8 text-center text-xs text-slate-400">Thank you for shopping local with EasyMart.</footer>
       </article>
     </div>
   );

@@ -110,8 +110,8 @@ export const SellerSalesReports = () => <ReportsView kinds={["sales", "products"
 
 /* ================================================================== admin: promo banners */
 
-const TONE_LABEL: Record<Banner["tone"], string> = { navy: "Navy", cyan: "Cyan", amber: "Amber (sale)", green: "Green", coral: "Coral" };
-const TONE_BG: Record<Banner["tone"], string> = { navy: "bg-navy", cyan: "bg-[#16B8D4]", amber: "bg-amber-400", green: "bg-[#20A779]", coral: "bg-coral" };
+const TONE_LABEL: Record<Banner["tone"], string> = { navy: "Dark green", cyan: "Teal", amber: "Amber (sale)", green: "Green", coral: "Coral" };
+const TONE_BG: Record<Banner["tone"], string> = { navy: "bg-navy", cyan: "bg-[#0D9488]", amber: "bg-amber-400", green: "bg-[#059669]", coral: "bg-coral" };
 type BannerForm = { title: string; subtitle: string; link_url: string; cta_label: string; tone: Banner["tone"]; position: number; is_active: boolean; starts_at: string; ends_at: string };
 const blank: BannerForm = { title: "", subtitle: "", link_url: "/app/marketplace?on_sale=true", cta_label: "Shop now", tone: "navy", position: 0, is_active: true, starts_at: "", ends_at: "" };
 const toLocal = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16) : "");
@@ -166,14 +166,14 @@ export function AdminBanners() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Title" htmlFor="b-t" className="sm:col-span-2"><Input id="b-t" maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Back-to-school deals in Naval" /></Field>
           <Field label="Subtitle" htmlFor="b-s" className="sm:col-span-2"><Input id="b-s" maxLength={255} value={f.subtitle} onChange={(e) => setF({ ...f, subtitle: e.target.value })} /></Field>
-          <Field label="Button link (a page on StockSync)" htmlFor="b-l" hint="Starts with /, e.g. /app/marketplace?category_id=3"><Input id="b-l" value={f.link_url} onChange={(e) => setF({ ...f, link_url: e.target.value })} /></Field>
+          <Field label="Button link (a page on EasyMart)" htmlFor="b-l" hint="Starts with /, e.g. /app/marketplace?category_id=3"><Input id="b-l" value={f.link_url} onChange={(e) => setF({ ...f, link_url: e.target.value })} /></Field>
           <Field label="Button text" htmlFor="b-c"><Input id="b-c" maxLength={40} value={f.cta_label} onChange={(e) => setF({ ...f, cta_label: e.target.value })} /></Field>
           <Field label="Colour" htmlFor="b-tone"><Select id="b-tone" value={f.tone} onChange={(e) => setF({ ...f, tone: e.target.value as Banner["tone"] })}>{Object.entries(TONE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           <Field label="Order (lower shows first)" htmlFor="b-p"><Input id="b-p" type="number" min={0} max={100} value={f.position} onChange={(e) => setF({ ...f, position: Number(e.target.value) })} /></Field>
           <Field label="Starts (optional)" htmlFor="b-st"><Input id="b-st" type="datetime-local" value={f.starts_at} onChange={(e) => setF({ ...f, starts_at: e.target.value })} /></Field>
           <Field label="Ends (optional)" htmlFor="b-en"><Input id="b-en" type="datetime-local" value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} /></Field>
           <Field label="Background image (optional, PNG/JPEG/WebP, max 2 MB)" htmlFor="b-img" className="sm:col-span-2"><Input id="b-img" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-cyan-600" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} />Visible on the homepage</label>
+          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} />Visible on the homepage</label>
         </div>
       </Dialog>
       <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title="Delete this banner?" description={removing?.title ?? ""} confirmLabel="Delete" destructive loading={remove.isPending} onConfirm={() => removing && remove.mutate(removing.id)} />

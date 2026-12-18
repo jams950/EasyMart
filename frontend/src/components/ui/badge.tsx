@@ -28,9 +28,9 @@ const STATUS_TONES: Record<string, Tone> = {
   paid: "green", awaiting_payment: "amber", pending_verification: "violet", payment_rejected: "red", refund_pending: "amber",
 };
 
-const LABELS: Record<string, string> = { in_stock: "Available", low_stock: "Low stock", out_of_stock: "Out of stock", unavailable: "Temporarily unavailable", changes_requested: "New photo needed", simulated_paid: "Paid (simulated)", refunded_simulated: "Refunded (simulated)",
+const LABELS: Record<string, string> = { in_stock: "Available", low_stock: "Low stock", out_of_stock: "Out of stock", unavailable: "Temporarily unavailable", changes_requested: "New photo needed", simulated_paid: "Paid (sample data)", refunded_simulated: "Refunded (sample data)", void: "Not paid · order closed",
   paid: "Paid", awaiting_payment: "Awaiting payment", pending_verification: "Checking payment", payment_rejected: "Payment not found",
-  refund_pending: "Refund due", unpaid: "Pay on delivery" };
+  refund_pending: "Refund due", unpaid: "Pay on delivery", expired: "Expired" };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const tone = STATUS_TONES[status] ?? "gray";

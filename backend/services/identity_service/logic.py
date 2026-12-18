@@ -60,7 +60,7 @@ def check_municipality(db: Session, city: str | None) -> str | None:
     towns = served_locations(db)["municipalities"]
     match = next((t for t in towns if t.lower() == city.strip().lower()), None)
     if not match:
-        raise HTTPException(422, f"StockSync only lists stores located in {served_locations(db)['province']} "
+        raise HTTPException(422, f"EasyMart only lists stores located in {served_locations(db)['province']} "
                                  f"Province: {', '.join(towns)}.")
     return match
 

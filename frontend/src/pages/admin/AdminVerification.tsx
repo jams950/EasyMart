@@ -1,5 +1,5 @@
 /*
- * Local business and product verification. StockSync lists only real stores located in Biliran Province,
+ * Local business and product verification. EasyMart lists only real stores located in Biliran Province,
  * with photos of the actual store and of the actual products. Admins check:
  *   Stores   – store details/location and every store photo before it is public
  *   Products – new or changed listings: photo matches the declared name, brand, variant and size
@@ -71,7 +71,7 @@ export function AdminVerification() {
       </div>
       {s && (
         <label className="mt-4 flex items-start gap-3 rounded-xl border border-slate-200 bg-card p-4 text-sm">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-cyan-600" checked={s.require_product_approval} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-emerald-600" checked={s.require_product_approval} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} />
           <span><b className="text-heading">Require product approval</b><span className="block text-slate-500">New products, and products whose name, brand, variant, size or photo change, stay hidden until approved here. Turn off only if you trust every seller's photos.</span></span>
         </label>
       )}

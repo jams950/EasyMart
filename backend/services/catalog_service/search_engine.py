@@ -80,6 +80,10 @@ def relevance(q_norm: str, q_tokens: list[str], name: str, brand: str, category:
             if sm.real_quick_ratio() < MATCH_THRESHOLD:
                 continue
             r = sm.ratio()
+            # A typo keeps most of the typed letters; a shorter, different word does not
+            # ("bags" shares 4 of the 6 letters of "bangus": ratio 0.8, but it is not a match).
+            if sum(b.size for b in sm.get_matching_blocks()) < 0.8 * len(t):
+                continue
             if r > best:
                 best = r
         if best < 1.0 and len(t) >= 4 and t in joined:  # "cocacola" vs "coca cola"

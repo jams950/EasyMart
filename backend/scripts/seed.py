@@ -332,7 +332,7 @@ def main() -> None:
 
     # ---- notifications
     for cust in customers[:3]:
-        db.add(Notification(user_id=cust.id, kind="welcome", title="Welcome to StockSync!",
+        db.add(Notification(user_id=cust.id, kind="welcome", title="Welcome to EasyMart!",
                             body="Discover products from local stores near you.", link="/app/marketplace",
                             created_at=NOW - timedelta(days=5)))
     for s, biz in approved:
@@ -367,8 +367,11 @@ def _make_order(db, s, biz, cust, rows, created, status):
         items_json.append({"store_product_id": sp.id, "name": inv.product_name, "quantity": q, "line_total": str(line)})
     o.subtotal = subtotal
     o.total = subtotal + o.delivery_fee
-    o.payment = Payment(method=random.choice(["cash", "cash", "simulated_ewallet", "simulated_card"]), amount=o.total,
-                        status="simulated_paid" if status == "completed" else "unpaid")
+    method = random.choice(["cash", "cash", "simulated_gcash", "bank_transfer"])
+    # Sample history: completed orders carry the "simulated_paid" placeholder (shown as "Paid (sample data)",
+    # never counted as verified). Open orders start where a real one would: cash unpaid, others awaiting payment.
+    o.payment = Payment(method=method, amount=o.total,
+                        status="simulated_paid" if status == "completed" else ("unpaid" if method == "cash" else "awaiting_payment"))
     db.add(o)
     db.flush()
     flow = {"completed": ["pending", "confirmed", "preparing", "ready_for_pickup" if fulfillment == "pickup" else "out_for_delivery", "completed"],

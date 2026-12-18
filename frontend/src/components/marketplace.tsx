@@ -87,7 +87,7 @@ function StockLine({ status, qty, updated, className }: { status: string; qty: n
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm", className)}>
       <StatusBadge status={status} />
-      {status !== "out_of_stock" && status !== "unavailable" && <span className="num inline-flex items-center gap-1 font-medium text-blue-700"><Package className="h-3.5 w-3.5" />{qty} available</span>}
+      {status !== "out_of_stock" && status !== "unavailable" && <span className="num inline-flex items-center gap-1 font-medium text-primary"><Package className="h-3.5 w-3.5" />{qty} available</span>}
       {updated && <span className="inline-flex items-center gap-1 text-slate-500"><Clock className="h-3.5 w-3.5" />Updated {timeAgo(updated)}</span>}
     </div>
   );
@@ -122,7 +122,7 @@ export function ProductCard({ hit, base }: { hit: CardHit; base: string }) {
   const soldOut = hit.stock_status === "out_of_stock" || hit.stock_status === "unavailable";
   const title = productTitle(hit.name, hit.brand) + ("variant" in hit && hit.variant ? ` ${hit.variant}` : "");
   return (
-    <Card data-fly-source className="group flex flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lift">
+    <Card data-fly-source className="group flex flex-col overflow-hidden rounded-2xl transition duration-200 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-lift">
       <div className="relative">
         <Link to={`${base}/${hit.listing_id}`} state={here} className="relative block aspect-square overflow-hidden border-b border-slate-100 bg-white" tabIndex={-1} aria-hidden>
           <ProductImage src={hit.image_url} name={title} className={cn("transition-transform duration-500 ease-out group-hover:scale-105", soldOut && "opacity-60 grayscale")} />
@@ -130,7 +130,7 @@ export function ProductCard({ hit, base }: { hit: CardHit; base: string }) {
             : <PhotoNotice url={hit.image_url} className="absolute bottom-2 left-2" />}
         </Link>
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
-          {hit.discount_pct ? <span className="num rounded-md bg-amber-400 px-1.5 py-0.5 text-xs font-extrabold text-[#142B4A] shadow-sm">-{hit.discount_pct}%</span> : null}
+          {hit.discount_pct ? <span className="num rounded-md bg-orange-700 px-1.5 py-0.5 text-xs font-extrabold text-white shadow-sm">-{hit.discount_pct}%</span> : null}
           {cheapest && <Badge tone="amber" className="shadow-sm">Lowest price</Badge>}
           {offers > 1 && !cheapest && <Badge className="shadow-sm">{offers} stores</Badge>}
           {hit.video_url && <Badge tone="navy" className="shadow-sm"><PlayCircle className="h-3 w-3" />Video</Badge>}
@@ -266,7 +266,7 @@ function MatchingStores({ q, storeBase }: { q: string; storeBase: string }) {
     <section className="mb-8" aria-label="Matching stores">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold"><StoreIcon className="h-5 w-5 text-slate-400" />{town ? `Stores in ${town}` : `Stores matching “${q}”`} <span className="num text-sm font-medium text-slate-500">({data.length})</span></h2>
-        {data.length > shown.length && <Link to={`${storeBase}?q=${encodeURIComponent(q)}`} state={here} className="text-sm font-medium text-blue-700 hover:underline">See all {data.length} stores</Link>}
+        {data.length > shown.length && <Link to={`${storeBase}?q=${encodeURIComponent(q)}`} state={here} className="text-sm font-medium text-primary hover:underline">See all {data.length} stores</Link>}
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((s) => <StoreCard key={s.id} s={s} to={`${storeBase}/${s.id}`} counts={counts?.[String(s.id)]} compact />)}</div>
     </section>
@@ -465,7 +465,7 @@ export function ProductDetailView({ base, storeBase, listBase, homeHref }: { bas
         <div>
           <div ref={photo} className="relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <ProductImage src={current} name={title} className="p-4 sm:p-6" />
-            {l.discount_pct ? <span className="num absolute left-4 top-4 rounded-lg bg-amber-400 px-2 py-1 text-sm font-extrabold text-[#142B4A] shadow">-{l.discount_pct}%</span> : null}
+            {l.discount_pct ? <span className="num absolute left-4 top-4 rounded-lg bg-orange-700 px-2 py-1 text-sm font-extrabold text-white shadow">-{l.discount_pct}%</span> : null}
           </div>
           {gallery.length > 1 && (
             <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Product photos">
@@ -501,8 +501,8 @@ export function ProductDetailView({ base, storeBase, listBase, homeHref }: { bas
                 cheaper={<Link to={`${base}/${cheapest.listing_id}`} state={keep} className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100">
                   <span className="num">{formatPeso(l.price - cheapest.price)}</span> cheaper at {cheapest.store_name}<ChevronRight className="h-3.5 w-3.5" /></Link>} /></div>
             </div>
-            <div className="mt-4 rounded-xl bg-blue-50 p-3 ring-1 ring-inset ring-blue-100">
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">Stock availability</p>
+            <div className="mt-4 rounded-xl bg-emerald-50 p-3 ring-1 ring-inset ring-emerald-100">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-800">Stock availability</p>
               <StockLine status={l.stock_status} qty={l.available_quantity} updated={l.inventory_updated_at} />
             </div>
             <div className="mt-5 flex items-center gap-3">
@@ -539,7 +539,7 @@ export function ProductDetailView({ base, storeBase, listBase, homeHref }: { bas
           </div>
 
           {l.description && <div className="mt-5"><h2 className="text-sm font-semibold text-heading">Description</h2><p className="mt-1 whitespace-pre-line leading-relaxed text-slate-600">{l.description}</p></div>}
-          <p className="mt-4 flex gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><Info className="h-4 w-4 shrink-0 text-blue-600" />{data.availability_note}</p>
+          <p className="mt-4 flex gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><Info className="h-4 w-4 shrink-0 text-emerald-600" />{data.availability_note}</p>
         </div>
       </div>
 
@@ -585,7 +585,7 @@ function StoreInfoDialog({ storeId, open, onOpenChange, storeHref }: { storeId: 
           {s.business_description && <p>{s.business_description}</p>}
           <p className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />{s.address}</p>
           {s.opening_hours && <p className="flex gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />{s.opening_hours}</p>}
-          {s.phone && <p className="flex gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><a href={`tel:${s.phone}`} className="text-blue-700 hover:underline">{s.phone}</a></p>}
+          {s.phone && <p className="flex gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><a href={`tel:${s.phone}`} className="text-primary hover:underline">{s.phone}</a></p>}
           <div className="flex flex-wrap gap-1.5 pt-1">
             {c && <Badge tone="blue" className="num">{c.products} products</Badge>}
             {s.offers_pickup && <Badge><StoreIcon className="h-3 w-3" />Pickup</Badge>}
@@ -618,7 +618,7 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
   const town = city || cities?.find((c) => c.toLowerCase() === q.trim().toLowerCase());
   return (
     <div>
-      <div className="mb-6"><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Local businesses in Biliran Province. Every store is checked by StockSync: its location, details and photos of the actual store.</p></div>
+      <div className="mb-6"><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Local businesses in Biliran Province. Every store is checked by EasyMart: its location, details and photos of the actual store.</p></div>
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px_220px]">
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input className="h-11 pl-9" placeholder="Store name or municipality, e.g. Naval" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search stores by name or municipality" /></div>
@@ -642,7 +642,7 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
       {error ? <ErrorState message={errorMessage(error)} /> : isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-52 rounded-xl" />)}</div> :
         data?.length ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.map((s) => <StoreCard key={s.id} s={s} to={`${base}/${s.id}`} counts={counts?.[String(s.id)]} />)}</div> :
           <Card><EmptyState icon={StoreIcon} title={town ? `No verified stores in ${town} yet` : q || category ? "No stores match your search" : "No verified stores yet"}
-            description={q || city || category ? "Try another municipality or store name." : "Stores appear here once StockSync has checked their Biliran location and photos of the actual store."}
+            description={q || city || category ? "Try another municipality or store name." : "Stores appear here once EasyMart has checked their Biliran location and photos of the actual store."}
             action={q || city || category ? <Button variant="outline" onClick={() => { setText(""); setSp(new URLSearchParams(), { replace: true }); }}><X />Show all stores</Button> : undefined} /></Card>}
     </div>
   );
@@ -660,7 +660,7 @@ export function StoreCard({ s, to, counts, compact }: { s: Store; to: string; co
             {s.logo_url ? <img src={s.logo_url} alt="" className="h-full w-full object-cover" /> : (s.business_name ?? s.name).slice(0, 1)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold text-heading group-hover:text-blue-700">{s.name}</p>
+            <p className="truncate font-semibold text-heading group-hover:text-primary">{s.name}</p>
             <p className="text-xs font-medium text-slate-500">{s.business_category}</p>
           </div>
           {s.status === "active" && <Badge tone="green" className="shrink-0">Open</Badge>}
@@ -736,14 +736,16 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
           ))}
         </div>
         {s && <div className="grid gap-4 border-t border-slate-100 px-6 py-4 text-sm text-slate-600 sm:grid-cols-3">
-          <p className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{s.address}</p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1"><MapPin className="h-4 w-4 shrink-0 text-slate-400" />{s.address}
+            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name}, ${s.address}`)}`} target="_blank" rel="noreferrer"
+              className="font-semibold text-primary hover:underline">View on Map</a></p>
           {s.opening_hours && <p className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-slate-400" />{s.opening_hours}</p>}
-          {s.phone && <p className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0 text-slate-400" /><a href={`tel:${s.phone}`} className="hover:text-blue-700">{s.phone}</a></p>}
+          {s.phone && <p className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0 text-slate-400" /><a href={`tel:${s.phone}`} className="hover:text-primary">{s.phone}</a></p>}
           {s.owner_name && <p className="flex items-center gap-2"><Users className="h-4 w-4 shrink-0 text-slate-400" />Owner: {s.owner_name}</p>}
           {s.business_description && <p className="sm:col-span-3">{s.business_description}</p>}
           {(s.photos?.length ?? 0) > 0 && (
             <div className="sm:col-span-3">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />Store photos checked by StockSync</p>
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />Store photos checked by EasyMart</p>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {s.photos!.map((p) => <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-slate-200"><img src={p.url} alt={`${s.name}: ${p.kind} photo`} className="h-full w-full object-cover" loading="lazy" /></a>)}
               </div>
@@ -784,8 +786,8 @@ export function StoreDetailView({ productBase, back }: { productBase: string; ba
                 <div key={l.listing_id} data-fly-source className={cn("flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50/60 sm:gap-4 sm:px-5", out && "opacity-60")}>
                   <Link to={`${productBase}/${l.listing_id}`} state={toProduct} className="aspect-square h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-white" tabIndex={-1} aria-hidden><ProductImage src={l.image_url} name={title} compact /></Link>
                   <Link to={`${productBase}/${l.listing_id}`} state={toProduct} className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-heading hover:text-blue-700">{title} <span className="font-normal text-slate-500">{l.unit}</span></p>
-                    <p className="text-xs text-slate-500">{l.category}{!out && <span className="num text-blue-700"> · {l.available_quantity} available</span>}</p>
+                    <p className="truncate font-medium text-heading hover:text-primary">{title} <span className="font-normal text-slate-500">{l.unit}</span></p>
+                    <p className="text-xs text-slate-500">{l.category}{!out && <span className="num text-primary"> · {l.available_quantity} available</span>}</p>
                   </Link>
                   <StatusBadge status={l.stock_status} className="hidden sm:inline-flex" />
                   <p className="num shrink-0 text-right font-semibold text-heading sm:w-24">{formatPeso(l.price)}</p>

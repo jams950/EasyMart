@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <!--
+    EasyMart homepage background. Original vector artwork made for this project (no stock or AI imagery).
+    Soft emerald light, flowing curves and faint line drawings of shopping items, kept to the edges so the
+    left/centre text area stays clean. Scales to any screen (preserveAspectRatio slice).
+  -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F0FDF4"/>
+      <stop offset=".45" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#ECFDF5"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="softer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#D1FAE5" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#D1FAE5" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#A7F3D0" stop-opacity=".55"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#059669" fill-opacity=".14"/></pattern>
+    <radialGradient id="dotfade" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <mask id="dotmask"><rect x="1180" y="40" width="380" height="300" fill="url(#dotfade)"/></mask>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#base)"/>
+
+  <!-- soft light -->
+  <circle cx="1360" cy="160" r="360" fill="#D1FAE5" opacity=".75" filter="url(#soft)"/>
+  <circle cx="1120" cy="820" r="300" fill="#A7F3D0" opacity=".35" filter="url(#soft)"/>
+  <circle cx="80" cy="860" r="300" fill="#D1FAE5" opacity=".6" filter="url(#soft)"/>
+  <circle cx="620" cy="-60" r="240" fill="#ECFDF5" opacity=".9" filter="url(#softer)"/>
+
+  <!-- faint dot field, top right -->
+  <rect x="1180" y="40" width="380" height="300" fill="url(#dots)" mask="url(#dotmask)"/>
+
+  <!-- flowing organic curves along the bottom -->
+  <path d="M0 760 C260 700 420 820 700 790 S1160 660 1600 700 V900 H0Z" fill="url(#wave)"/>
+  <path d="M0 820 C300 770 520 870 820 840 S1260 740 1600 770 V900 H0Z" fill="#FFFFFF" opacity=".7"/>
+  <path d="M-20 735 C250 675 430 800 700 768 S1150 640 1620 676" fill="none" stroke="#059669" stroke-opacity=".14" stroke-width="2"/>
+  <path d="M-20 790 C280 745 500 845 800 815 S1240 715 1620 745" fill="none" stroke="#10B981" stroke-opacity=".12" stroke-width="1.5"/>
+  <path d="M980 -20 C1060 140 1240 190 1330 330 S1440 560 1620 600" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="2.5"/>
+  <path d="M1010 -20 C1100 150 1270 200 1360 340 S1470 580 1620 630" fill="none" stroke="#059669" stroke-opacity=".08" stroke-width="2"/>
+
+  <!-- very subtle line drawings of everyday shopping, at the edges only -->
+  <g fill="none" stroke="#059669" stroke-opacity=".13" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- shopping bag -->
+    <g transform="translate(1440 400) rotate(8)">
+      <path d="M-30 -18h60l-5 58a6 6 0 0 1-6 5h-38a6 6 0 0 1-6-5z"/><path d="M-14 -18v-8a14 14 0 0 1 28 0v8"/>
+    </g>
+    <!-- apple -->
+    <g transform="translate(1250 600)">
+      <path d="M0 -14c-8-7-26-4-26 15 0 16 12 30 20 30 3 0 4-2 6-2s3 2 6 2c8 0 20-14 20-30 0-19-18-22-26-15z"/><path d="M0 -14c0-8 3-13 8-16"/><path d="M3 -20c6-6 14-6 17-4-3 6-11 8-17 4z"/>
+    </g>
+    <!-- leaf sprig -->
+    <g transform="translate(1530 170) rotate(-20)">
+      <path d="M0 40C0 10 10 -12 34 -26 38 4 26 30 0 40z"/><path d="M0 40C10 20 18 4 30 -18"/>
+    </g>
+    <!-- carrot -->
+    <g transform="translate(1080 140) rotate(30)">
+      <path d="M0 0l-9 56c-1 4 4 6 6 2L18 4z"/><path d="M3 -2c-2-10 2-16 8-18M9 0c4-9 10-12 16-11M12 5c9-3 15 0 18 5"/><path d="M-2 18l7 2M-4 32l6 2"/>
+    </g>
+    <!-- delivery box -->
+    <g transform="translate(120 140) rotate(-8)">
+      <path d="M-34 -14l34-16 34 16v36L0 38-34 22z"/><path d="M-34 -14L0 2l34-16M0 2v36"/><path d="M-17 -22l34 16"/>
+    </g>
+    <!-- basket -->
+    <g transform="translate(220 640)">
+      <path d="M-40 -6h80l-9 40a6 6 0 0 1-6 5h-50a6 6 0 0 1-6-5z"/><path d="M-26 -6l16-26M26 -6l-16-26"/><path d="M-20 8v20M0 8v20M20 8v20"/>
+    </g>
+    <!-- bottle -->
+    <g transform="translate(1500 640) rotate(-10)">
+      <path d="M-6 -40h12v10c8 5 12 12 12 22v46a6 6 0 0 1-6 6h-24a6 6 0 0 1-6-6V-8c0-10 4-17 12-22z"/><path d="M-12 4h24"/>
+    </g>
+  </g>
+</svg>
