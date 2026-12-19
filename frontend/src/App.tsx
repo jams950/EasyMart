@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Home, BadgeCheck, Map as MapIcon, MapPinned, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, Eye, FileBarChart, FileText, Gauge, Heart, History, Image, LayoutDashboard, MapPin, MessageSquareText, Package, PlayCircle, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Star, Store, Tags, User, Users, Wallet } from "lucide-react";
+import { Home, BadgeCheck, MapPinned, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, Eye, FileBarChart, FileText, Gauge, Heart, History, Image, LayoutDashboard, MapPin, MessageSquareText, Package, PlayCircle, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Star, Store, Tags, User, Users, Wallet } from "lucide-react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { DashboardLayout, type NavSection } from "@/layouts/DashboardLayout";
@@ -27,7 +27,7 @@ import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 
 const customerNav: NavSection[] = [
   // Cart, notifications, profile and settings also live in the top bar.
-  { title: "Shop", items: [{ to: "/app", label: "Home", icon: Home }, { to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/discover", label: "Discover", icon: PlayCircle }, { to: "/app/stores", label: "Store Directory", icon: Store }, { to: "/app/map", label: "Store Map", icon: MapIcon }] },
+  { title: "Shop", items: [{ to: "/app", label: "Home", icon: Home }, { to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/discover", label: "Discover", icon: PlayCircle }, { to: "/app/stores", label: "Store Directory", icon: Store }] },
   { title: "Orders", items: [{ to: "/app/orders", label: "My Orders", icon: ClipboardList }, { to: "/app/reviews", label: "My Reviews", icon: Star }] },
   { title: "Account", items: [{ to: "/app/wishlist", label: "My Wishlist", icon: Heart }, { to: "/app/following", label: "Followed Stores", icon: Users }, { to: "/app/recent", label: "Recently Viewed", icon: Eye }, { to: "/app/addresses", label: "My Addresses", icon: MapPin }, { to: "/app/notifications", label: "Notifications", icon: Bell }] },
 ];

@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Clock, ExternalLink, EyeOff, Maximize2, Navigation, Info, Map as MapIcon, MapPin, MapPinOff, Package, Phone, Search, Store as StoreIcon, Truck, X } from "lucide-react";
 import { catalog, errorMessage, get, identity } from "@/services/api";
-import type { Store } from "@/types";
+import type { Listing, Store } from "@/types";
+import { formatPeso } from "@/utils/format";
+import { ProductImage } from "../ProductImage";
 import { cn } from "@/utils/format";
 import { Badge, StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -50,7 +52,8 @@ function useDirectoryEntries() {
     for (const l of listings.data.items) if (l.linked_store) byStore.set(l.linked_store.id, l);
     const fromStores = stores.data.map((s): DirectoryEntry => {
       const pin = byStore.get(s.id) ?? null;
-      const category = STORE_CATEGORY[s.business_category ?? ""] ?? "other";
+      // A store made from a directory listing keeps the listing's category (Pharmacy, Public Market...).
+      const category = pin?.category ?? STORE_CATEGORY[s.business_category ?? ""] ?? "other";
       return {
         key: `s${s.id}`, kind: "store", name: s.name, category, categoryLabel: s.business_category ?? catLabel(category),
         municipality: s.city, barangay: s.barangay ?? null, address: s.address, logoUrl: s.logo_url ?? null, photoUrl: s.photo_url ?? null,
@@ -277,6 +280,8 @@ function StoreDetailsDialog({ e, onClose, storeBase, onViewOnMap, products }: { 
           {!s && <Row icon={Info} label="About this listing">{l!.source === "osm" ? "Name and location come from OpenStreetMap (© OpenStreetMap contributors). EasyMart hasn't checked this business in person." : "Listed from local research. EasyMart hasn't checked this business in person."}</Row>}
         </dl>
 
+        {s && <StoreProducts storeId={s.id} productBase={storeBase.replace(/stores$/, "products")} />}
+
         {!e.pin && <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><MapPinOff className="h-4 w-4 shrink-0" />Exact store location is not yet available.</p>}
 
         <div className="sticky -bottom-5 -mx-5 flex flex-wrap gap-2 border-t border-slate-100 bg-card px-5 pb-5 pt-4 sm:-bottom-6 sm:-mx-6 sm:px-6 sm:pb-6">
@@ -291,3 +296,39 @@ function StoreDetailsDialog({ e, onClose, storeBase, onViewOnMap, products }: { 
   );
 }
 
+
+/** What the store sells, inside its details modal: the first products, linking to each product and to the full store page. */
+function StoreProducts({ storeId, productBase }: { storeId: number; productBase: string }) {
+  const { data, isLoading, error } = useQuery({ queryKey: ["store-listings", String(storeId)], queryFn: () => get<Listing[]>(catalog(`/stores/${storeId}/listings`)) });
+  const items = (data ?? []).filter((l) => l.status === "active");
+  // Photographed products first, so the preview shows what the store sells.
+  const preview = [...items].sort((a, b) => Number(!a.image_url) - Number(!b.image_url)).slice(0, 8);
+  return (
+    <section aria-labelledby={`sp-${storeId}`}>
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <h3 id={`sp-${storeId}`} className="font-semibold text-heading">What they sell</h3>
+        {items.length > 0 && <span className="num text-xs text-slate-500">{items.length} {items.length === 1 ? "product" : "products"}</span>}
+      </div>
+      {isLoading ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}</div>
+        : error ? <p className="text-sm text-slate-500">Products couldn't be loaded. {errorMessage(error)}</p>
+        : !items.length ? <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">This store hasn't listed any products yet.</p>
+        : (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {preview.map((l) => {
+              const title = [l.brand, l.name].filter(Boolean).join(" ");
+              return (
+                <li key={l.listing_id}>
+                  <Link to={`${productBase}/${l.listing_id}`} className="group block h-full rounded-xl border border-slate-200 bg-white p-2 transition hover:border-emerald-300 hover:shadow-card">
+                    <div className="aspect-square overflow-hidden rounded-lg bg-white"><ProductImage src={l.image_url} name={title} compact /></div>
+                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-heading group-hover:text-primary">{title}{l.unit ? <span className="text-slate-500"> · {l.unit}</span> : null}</p>
+                    <p className="num mt-0.5 text-sm font-bold text-emerald-800">{formatPeso(l.price)}</p>
+                    {l.stock_status === "out_of_stock" && <p className="text-[11px] text-red-600">Out of stock</p>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+    </section>
+  );
+}
