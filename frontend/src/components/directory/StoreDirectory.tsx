@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Clock, ExternalLink, Info, Map as MapIcon, MapPin, MapPinOff, Package, Phone, Search, Store as StoreIcon, Truck, X } from "lucide-react";
+import { BadgeCheck, Clock, ExternalLink, EyeOff, Maximize2, Navigation, Info, Map as MapIcon, MapPin, MapPinOff, Package, Phone, Search, Store as StoreIcon, Truck, X } from "lucide-react";
 import { catalog, errorMessage, get, identity } from "@/services/api";
 import type { Store } from "@/types";
+import { cn } from "@/utils/format";
 import { Badge, StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
@@ -21,6 +22,9 @@ import { CATEGORIES, LogoBadge, MUNICIPALITIES, StorefrontImage, categoryIcon, d
  */
 
 const PAGE = 24;
+
+// Leaflet is loaded only when the map is shown, so the directory list itself stays light.
+const BiliranMap = lazy(() => import("./BiliranMap").then((m) => ({ default: m.BiliranMap })));
 
 /** EasyMart business types -> directory categories, so one category filter covers both sources. */
 const STORE_CATEGORY: Record<string, string> = {
@@ -76,6 +80,9 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
   const [text, setText] = useState(q);
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<DirectoryEntry | null>(null);
+  const [showMap, setShowMap] = useState(true);
+  const [pinned, setPinned] = useState<number | null>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
   useEffect(() => setText(q), [q]);
   const update = (patch: Record<string, string>) => { const n = new URLSearchParams(sp); Object.entries(patch).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); setSp(n, { replace: true }); setLimit(PAGE); };
   useEffect(() => { const t = setTimeout(() => { if (text.trim() !== q) update({ q: text.trim() }); }, 250); return () => clearTimeout(t); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,6 +105,14 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
   const filtered = !!(q || city || category || barangay);
   const shown = results.slice(0, limit);
   const partners = results.filter((e) => e.kind === "store").length;
+  // Map pins for every filtered result that has a confirmed location (not just the loaded page).
+  const pins = useMemo(() => results.filter((e) => e.pin).map((e) => ({ ...e.pin!, name: e.name })), [results]);
+  const byPin = useMemo(() => new Map(results.filter((e) => e.pin).map((e) => [e.pin!.id, e])), [results]);
+  useEffect(() => { if (pinned && !byPin.has(pinned)) setPinned(null); }, [byPin, pinned]);
+  const viewOnMap = (e: DirectoryEntry) => {
+    setOpen(null); setShowMap(true); setPinned(e.pin!.id);
+    setTimeout(() => mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
 
   return (
     <div>
@@ -106,7 +121,12 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
           <h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">Local businesses across Biliran Province. Stores marked <b className="font-semibold text-emerald-700">On EasyMart</b> sell here and were checked by EasyMart; the others are listed so you can find them.</p>
         </div>
-        <Link to={mapHref} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><MapIcon className="h-4 w-4" />Open the store map</Link>
+        <div className="flex items-center gap-4 text-sm font-semibold">
+          <button type="button" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap} className="inline-flex items-center gap-1.5 text-primary hover:underline">
+            {showMap ? <><EyeOff className="h-4 w-4" />Hide map</> : <><MapIcon className="h-4 w-4" />Show map</>}
+          </button>
+          <Link to={mapHref} className="inline-flex items-center gap-1.5 text-slate-600 hover:text-primary"><Maximize2 className="h-4 w-4" />Full-screen map</Link>
+        </div>
       </div>
 
       <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr_1fr_1fr]">
@@ -135,6 +155,33 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
         </p>
       )}
 
+      {showMap && entries && results.length > 0 && (
+        <div ref={mapBox} className="relative isolate mb-5 h-[300px] overflow-hidden rounded-2xl border border-slate-200 shadow-card sm:h-[380px]" aria-label="Map of the businesses listed below">
+          <Suspense fallback={<Skeleton className="h-full w-full rounded-none" />}>
+            <BiliranMap listings={pins} selectedId={pinned} onSelect={setPinned} popup={(x) => {
+              const e = byPin.get(x.id)!;
+              return (
+                <div className="w-[220px] space-y-1.5 text-sm">
+                  <div className="flex items-start gap-2">
+                    <LogoBadge listing={{ name: e.name, logo_url: e.logoUrl }} className="h-9 w-9 shrink-0 text-xs" />
+                    <div className="min-w-0"><p className="font-semibold leading-tight text-heading">{e.name}</p><p className="text-xs text-slate-500">{e.categoryLabel}</p></div>
+                  </div>
+                  <p className="text-xs text-slate-600">{e.barangay ? `Brgy. ${e.barangay}, ` : ""}{e.municipality}</p>
+                  {e.kind === "store" && <Badge tone="green"><BadgeCheck className="h-3 w-3" />On EasyMart</Badge>}
+                  <div className="flex gap-2 pt-1">
+                    <button type="button" onClick={() => setOpen(e)} className="inline-flex h-8 flex-1 items-center justify-center rounded-lg bg-primary px-2 text-xs font-semibold text-white hover:bg-primary-hover">View Store Details</button>
+                    <a href={directionsUrl(e.pin!)} target="_blank" rel="noreferrer" aria-label={`Directions to ${e.name}`} className="inline-flex h-8 items-center justify-center rounded-lg border border-slate-200 px-2.5 !text-heading hover:bg-slate-50"><Navigation className="h-3.5 w-3.5" /></a>
+                  </div>
+                </div>
+              );
+            }} />
+          </Suspense>
+          <p className="pointer-events-none absolute left-14 top-3 z-[500] rounded-full bg-white/95 px-3 py-1 text-xs font-medium text-slate-600 shadow-sm ring-1 ring-slate-200">
+            {pins.length} of {results.length} on the map{results.length > pins.length ? " · the rest have no confirmed location yet" : ""}
+          </p>
+        </div>
+      )}
+
       {error ? <ErrorState message={errorMessage(error)} onRetry={refetch} /> : isLoading || !entries ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>
       ) : !results.length ? (
@@ -143,7 +190,7 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((e) => <EntryCard key={e.key} e={e} products={e.store ? counts.data?.[String(e.store.id)]?.products : undefined} onOpen={() => setOpen(e)} />)}
+            {shown.map((e) => <EntryCard key={e.key} e={e} active={!!e.pin && e.pin.id === pinned} products={e.store ? counts.data?.[String(e.store.id)]?.products : undefined} onOpen={() => setOpen(e)} />)}
           </div>
           {shown.length < results.length && (
             <div className="mt-6 flex flex-col items-center gap-2">
@@ -152,15 +199,15 @@ export function StoreDirectoryView({ base, title = "Explore Stores", productsHre
           )}
         </>
       )}
-      {open && <StoreDetailsDialog e={open} onClose={() => setOpen(null)} storeBase={base} mapHref={mapHref} products={open.store ? counts.data?.[String(open.store.id)] : undefined} />}
+      {open && <StoreDetailsDialog e={open} onClose={() => setOpen(null)} storeBase={base} onViewOnMap={viewOnMap} products={open.store ? counts.data?.[String(open.store.id)] : undefined} />}
     </div>
   );
 }
 
-function EntryCard({ e, products, onOpen }: { e: DirectoryEntry; products?: number; onOpen: () => void }) {
+function EntryCard({ e, products, onOpen, active }: { e: DirectoryEntry; products?: number; onOpen: () => void; active?: boolean }) {
   const Icon = categoryIcon(e.category);
   return (
-    <Card className="group flex h-full cursor-pointer flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lift" onClick={onOpen}>
+    <Card className={cn("group flex h-full cursor-pointer flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lift", active && "border-primary ring-2 ring-emerald-200")} aria-current={active || undefined} onClick={onOpen}>
       <div className="relative h-36 border-b border-slate-100">
         <StorefrontImage listing={{ name: e.name, storefront_url: e.photoUrl }} className="h-full w-full transition duration-300 group-hover:scale-[1.02]" />
         {e.kind === "store" && <Badge tone="green" className="absolute left-3 top-3 shadow-sm"><BadgeCheck className="h-3 w-3" />On EasyMart</Badge>}
@@ -196,7 +243,7 @@ function Row({ icon: Icon, label, children }: { icon: typeof MapPin; label: stri
   );
 }
 
-function StoreDetailsDialog({ e, onClose, storeBase, mapHref, products }: { e: DirectoryEntry; onClose: () => void; storeBase: string; mapHref: string; products?: { products: number; in_stock: number } }) {
+function StoreDetailsDialog({ e, onClose, storeBase, onViewOnMap, products }: { e: DirectoryEntry; onClose: () => void; storeBase: string; onViewOnMap: (e: DirectoryEntry) => void; products?: { products: number; in_stock: number } }) {
   const s = e.store, l = e.listing;
   const Icon = categoryIcon(e.category);
   return (
@@ -236,7 +283,7 @@ function StoreDetailsDialog({ e, onClose, storeBase, mapHref, products }: { e: D
           {s && (products?.products
             ? <Link to={`${storeBase}/${s.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-fg shadow-sm transition hover:bg-primary-hover"><Package className="h-4 w-4" />View Available Products ({products.products})</Link>
             : <span className="inline-flex h-10 items-center rounded-xl bg-slate-100 px-4 text-sm text-slate-500">No products listed yet</span>)}
-          {e.pin && <Link to={`${mapHref}?focus=${e.pin.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-heading transition hover:bg-slate-50"><MapIcon className="h-4 w-4" />View on Map</Link>}
+          {e.pin && <button type="button" onClick={() => onViewOnMap(e)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-heading transition hover:bg-slate-50"><MapIcon className="h-4 w-4" />View on Map</button>}
           {e.pin && <a href={directionsUrl(e.pin)} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-heading transition hover:bg-slate-50">Get Directions<ExternalLink className="h-3.5 w-3.5" /></a>}
         </div>
       </div>

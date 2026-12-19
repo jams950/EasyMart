@@ -40,9 +40,10 @@ function FitTo({ points, focus }: { points: [number, number][]; focus: [number, 
   const key = points.map((p) => p.join()).join("|");
   useEffect(() => {
     if (focus) return;
+    map.invalidateSize(); // the container may have been sized after the map was created (lazy load, modal)
     if (points.length === 0) map.fitBounds(BILIRAN_BOUNDS, { padding: [12, 12] });
     else if (points.length === 1) map.setView(points[0], 16);
-    else map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 16 });
+    else map.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 16 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => { if (focus) map.flyTo(focus, Math.max(map.getZoom(), 16), { duration: 0.6 }); }, [focus, map]);
@@ -65,7 +66,7 @@ export function BiliranMap({ listings, selectedId, onSelect, popup, me, children
   const markers = useRef(new Map<number, L.Marker>());
   useEffect(() => { if (sel) markers.current.get(sel.id)?.openPopup(); }, [sel]);
   return (
-    <MapContainer bounds={BILIRAN_BOUNDS} scrollWheelZoom className={cn("h-full w-full", className)} aria-label="Map of Biliran Province">
+    <MapContainer bounds={BILIRAN_BOUNDS} scrollWheelZoom zoomSnap={0.5} zoomDelta={0.5} wheelPxPerZoomLevel={120} className={cn("h-full w-full", className)} aria-label="Map of Biliran Province">
       <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors' />
       <FitTo points={points} focus={focusSelected && sel ? [sel.latitude!, sel.longitude!] : null} />
