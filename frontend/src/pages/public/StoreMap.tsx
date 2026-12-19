@@ -46,6 +46,17 @@ export function StoreMapPage({ storeBase }: { storeBase: string }) {
   }, [data, me]);
   const pinned = items.filter((i) => i.x.latitude != null).length;
 
+  // ?focus=<listing id> (from "View on Map" in the Store Directory): select that pin, centre on it, open its popup.
+  const focus = Number(params.get("focus")) || null;
+  useEffect(() => {
+    if (!focus || !data) return;
+    if (data.items.some((x) => x.id === focus && x.latitude != null)) {
+      setSelected(focus);
+      setTimeout(() => cards.current.get(focus)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 300);
+    }
+    const p = new URLSearchParams(params); p.delete("focus"); setParams(p, { replace: true });
+  }, [focus, data]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const select = (id: number, from: "card" | "map") => {
     setSelected(id);
     if (from === "map") cards.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "nearest" });

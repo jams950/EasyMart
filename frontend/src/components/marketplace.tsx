@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronLeft, ExternalLink, Map as MapIcon, ChevronRight, Clock, Cpu, Eye, ImageOff, Info, ShieldCheck, MapPin, Minus, Package, Phone, PlayCircle, Plus, Search, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Star, Store as StoreIcon, Tag, Truck, Users, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Cpu, Eye, ImageOff, Info, ShieldCheck, MapPin, Minus, Package, Phone, PlayCircle, Plus, Search, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Star, Store as StoreIcon, Tag, Truck, Users, X } from "lucide-react";
 import { catalog, errorMessage, get, identity, orders, post } from "@/services/api";
 import type { Cart, Category, Listing, SearchHit, SearchResponse, Store } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,9 +17,8 @@ import { EmptyState, ErrorState, Skeleton } from "./ui/misc";
 import { ProductImage, categoryIcon } from "./ProductImage";
 import { usePriceChange } from "@/hooks/livePrices";
 import { CategoryRail } from "./CategoryTiles";
-import { LogoBadge, categoryIcon as directoryIcon, directionsUrl, type DirectoryListing } from "./directory/parts";
 import { flyToCart, showCartToast } from "./CartFeedback";
-import { FollowButton, PhotoNotice, useLocations, PriceTag, ReportPhotoButton, SellerPhotoBadge, StorePhoto, photoSource, ProductVideo, RatingSold, ReviewsPanel, ShareButton, Shelf, WishlistButton, rememberViewed, useStoreSocial } from "./shop";
+import { FollowButton, PhotoNotice, PriceTag, ReportPhotoButton, SellerPhotoBadge, StorePhoto, photoSource, ProductVideo, RatingSold, ReviewsPanel, ShareButton, Shelf, WishlistButton, rememberViewed, useStoreSocial } from "./shop";
 
 /** What a product card needs: a search hit, or a plain listing (home shelves, wishlist, recently viewed). */
 export type CardHit = Omit<SearchHit, "score" | "offer_count" | "lowest_price"> & Partial<Pick<SearchHit, "offer_count" | "lowest_price">>;
@@ -599,119 +598,6 @@ function StoreInfoDialog({ storeId, open, onOpenChange, storeHref }: { storeId: 
 }
 
 /* ------------------------------------------------------------------ stores */
-
-const BUSINESS_TYPES = ["Grocery", "Convenience", "Hardware", "Clothing", "School & Office Supplies", "General Merchandise"];
-
-export function StoreDirectoryView({ base, title = "Explore Stores", productsHref }: { base: string; title?: string; productsHref?: string }) {
-  const [sp, setSp] = useSearchParams();
-  const q = sp.get("q") ?? "";
-  const city = sp.get("city") ?? "";
-  const category = sp.get("category") ?? "";
-  const [text, setText] = useState(q);
-  useEffect(() => setText(q), [q]);
-  const update = (patch: Record<string, string>) => { const n = new URLSearchParams(sp); Object.entries(patch).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); setSp(n, { replace: true }); };
-  // Search as you type, a moment after the last keystroke. The URL keeps it, so Back restores the results.
-  useEffect(() => { const t = setTimeout(() => { if (text.trim() !== q) update({ q: text.trim() }); }, 300); return () => clearTimeout(t); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: loc } = useLocations();
-  const cities = loc?.municipalities.map((m) => m.name);
-  const { data: counts } = useStoreCounts();
-  const { data, isLoading, error } = useQuery({ queryKey: ["stores", q, city, category], queryFn: () => get<Store[]>(identity("/stores"), { q: q || undefined, city: city || undefined, category: category || undefined }), placeholderData: keepPreviousData });
-  const town = city || cities?.find((c) => c.toLowerCase() === q.trim().toLowerCase());
-  return (
-    <div>
-      <div className="mb-6"><h1 className="text-2xl font-bold sm:text-[26px]">{title}</h1><p className="mt-1 text-sm text-slate-500">Local businesses in Biliran Province. Every store is checked by EasyMart: its location, details and photos of the actual store.</p></div>
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px_220px]">
-        <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input className="h-11 pl-9" placeholder="Store name or municipality, e.g. Naval" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search stores by name or municipality" /></div>
-        <Select className="h-11" value={city} onChange={(e) => update({ city: e.target.value })} aria-label="Municipality"><option value="">All municipalities</option>{cities?.map((c) => <option key={c}>{c}</option>)}</Select>
-        <Select className="h-11" value={category} onChange={(e) => update({ category: e.target.value })} aria-label="Business type">
-          <option value="">All business types</option>{BUSINESS_TYPES.map((c) => <option key={c}>{c}</option>)}
-        </Select>
-      </div>
-      {!!cities?.length && (
-        <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Browse by municipality">
-          <span className="text-xs font-medium text-slate-500">Municipality:</span>
-          {loc!.municipalities.map(({ name: c, store_count: n }) => {
-            const on = town === c;
-            return <button key={c} type="button" aria-pressed={on} onClick={() => { setText(""); update({ q: "", city: on ? "" : c }); }}
-              className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition", on ? "border-primary bg-primary text-primary-fg" : "border-slate-200 bg-card text-slate-600 hover:border-slate-300 hover:text-heading")}><MapPin className="h-3 w-3" />{c}<span className="num opacity-70">{n}</span></button>;
-          })}
-        </div>
-      )}
-      {data && <p className="num mb-3 flex flex-wrap items-center gap-x-3 text-sm text-slate-500"><span><b className="text-heading">{data.length}</b> {data.length === 1 ? "store" : "stores"}{town ? <> in <b className="text-heading">{town}</b></> : q ? <> matching “{q}”</> : null}</span>
-        {q && !town && productsHref && <Link to={`${productsHref}?q=${encodeURIComponent(q)}`} className="font-medium text-primary hover:underline">Search products for “{q}” instead</Link>}</p>}
-      {error ? <ErrorState message={errorMessage(error)} /> : isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-52 rounded-xl" />)}</div> :
-        data?.length ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.map((s) => <StoreCard key={s.id} s={s} to={`${base}/${s.id}`} counts={counts?.[String(s.id)]} />)}</div> :
-          <Card><EmptyState icon={StoreIcon} title={town ? `No verified stores in ${town} yet` : q || category ? "No stores match your search" : "No verified stores yet"}
-            description={q || city || category ? "Try another municipality or store name." : "Stores appear here once EasyMart has checked their Biliran location and photos of the actual store."}
-            action={q || city || category ? <Button variant="outline" onClick={() => { setText(""); setSp(new URLSearchParams(), { replace: true }); }}><X />Show all stores</Button> : undefined} /></Card>}
-      <DirectorySection town={town} q={town ? "" : q} category={category} partnerIds={data?.map((s) => s.id)} mapHref={base.replace(/stores$/, "map")} storeBase={base} />
-    </div>
-  );
-}
-
-/* Store Directory business types -> directory categories. Types with no directory equivalent show none. */
-const TYPE_TO_DIRECTORY: Record<string, string> = {
-  Grocery: "supermarket,grocery,public_market", Convenience: "grocery", Hardware: "hardware,construction",
-  "General Merchandise": "general_merchandise,mall",
-};
-
-/** Directory businesses (identity.directory_listings) that are not EasyMart partners, under the partner stores. */
-function DirectorySection({ town, q, category, partnerIds, mapHref, storeBase }: { town?: string; q: string; category: string; partnerIds?: number[]; mapHref: string; storeBase: string }) {
-  const dirCategory = category ? TYPE_TO_DIRECTORY[category] : undefined;
-  const skip = !!category && !dirCategory;
-  const { data, isLoading } = useQuery({
-    queryKey: ["directory", town ?? "", dirCategory ?? "", q], enabled: !skip, placeholderData: keepPreviousData,
-    queryFn: () => get<{ items: DirectoryListing[] }>(identity("/directory"), { municipality: town || undefined, category: dirCategory, q: q || undefined }),
-  });
-  if (skip) return null;
-  // A listing linked to a partner store already appears above as that store.
-  const shown = new Set(partnerIds ?? []);
-  const items = (data?.items ?? []).filter((x) => !(x.linked_store && shown.has(x.linked_store.id)));
-  const mapLink = (extra: Record<string, string>) => `${mapHref}?${new URLSearchParams({ ...(town ? { municipality: town } : {}), ...extra })}`;
-  return (
-    <section className="mt-10" aria-labelledby="dir-heading">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-t border-slate-200 pt-8">
-        <div>
-          <h2 id="dir-heading" className="text-lg font-bold text-heading">Other local businesses{town ? ` in ${town}` : " in Biliran"}</h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-500">Not on EasyMart yet, so you can't order from them here. Listed from OpenStreetMap and local research; EasyMart hasn't checked them in person.</p>
-        </div>
-        <Link to={mapLink(q ? { q } : {})} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><MapIcon className="h-4 w-4" />See them on the map</Link>
-      </div>
-      {isLoading ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
-        : !items.length ? <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No other businesses listed{town ? ` in ${town}` : ""}{q ? ` matching “${q}”` : ""} yet.</p>
-        : <>
-          <p className="num mb-3 text-sm text-slate-500"><b className="text-heading">{items.length}</b> {items.length === 1 ? "business" : "businesses"}</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((x) => {
-              const Icon = directoryIcon(x.category);
-              const pinned = x.latitude != null;
-              return (
-                <Card key={x.id} className="flex flex-col p-4">
-                  <div className="flex items-start gap-3">
-                    <LogoBadge listing={x} className="h-10 w-10 shrink-0 text-sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-heading">{x.name}</p>
-                      <p className="flex items-center gap-1 text-xs text-slate-500"><Icon className="h-3.5 w-3.5" />{x.category_label}</p>
-                    </div>
-                  </div>
-                  <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-500"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span><b className="font-semibold text-slate-700">{x.barangay ? `Brgy. ${x.barangay}, ` : ""}{x.municipality}</b> · {x.address}</span></p>
-                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-3 text-xs">
-                    <Badge tone="gray">Not on EasyMart yet</Badge>
-                    {x.linked_store && <Link to={`${storeBase}/${x.linked_store.id}`} className="font-semibold text-primary hover:underline">View Store</Link>}
-                    {pinned ? <>
-                      <Link to={mapLink({ q: x.name })} className="font-semibold text-primary hover:underline">View on map</Link>
-                      <a href={directionsUrl(x)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-heading hover:text-primary">Directions<ExternalLink className="h-3 w-3" /></a>
-                    </> : <span className="text-slate-500">Location not yet confirmed</span>}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        </>}
-    </section>
-  );
-}
 
 export function StoreCard({ s, to, counts, compact }: { s: Store; to: string; counts?: { products: number; in_stock: number }; compact?: boolean }) {
   const here = useHere();

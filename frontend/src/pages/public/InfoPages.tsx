@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { errorMessage, identity, post } from "@/services/api";
-import { MarketplaceView, ProductDetailView, StoreDetailView, StoreDirectoryView } from "@/components/marketplace";
+import { MarketplaceView, ProductDetailView, StoreDetailView } from "@/components/marketplace";
+import { StoreDirectoryView } from "@/components/directory/StoreDirectory";
 import { SectionHead } from "./Landing";
 
 export const PublicProducts = () => <div className="container-page py-10"><MarketplaceView base="/products" /></div>;
