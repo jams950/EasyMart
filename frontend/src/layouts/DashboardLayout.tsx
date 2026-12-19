@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { MobileTabBar, type Tab } from "@/components/MobileTabBar";
 import { cn, initials } from "@/utils/format";
+import { SampleDataNotice } from "@/components/SampleDataNotice";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
 export interface NavSection { title?: string; items: NavItem[] }
@@ -75,6 +76,7 @@ export function DashboardLayout({ sections, base, banner, topRight, settingsHref
         </div>
       )}
       <div className="lg:pl-64">
+        <SampleDataNotice />
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/80 bg-card/90 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-slate-600 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <div className="flex flex-1 items-center gap-3">{topRight}</div>

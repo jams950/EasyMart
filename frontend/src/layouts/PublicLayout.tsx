@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { homeFor, useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/utils/format";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SampleDataNotice } from "@/components/SampleDataNotice";
 
 const NAV = [
   { to: "/", label: "Home", end: true }, { to: "/shop", label: "Shop" }, { to: "/stores", label: "Explore Stores" }, { to: "/products", label: "Products" },
@@ -26,6 +27,7 @@ export function PublicLayout() {
   useEffect(() => { setOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }, [pathname]);
   return (
     <div className="flex min-h-screen flex-col bg-card">
+      <SampleDataNotice />
       <header className={cn("sticky top-0 z-40 border-b bg-card/85 backdrop-blur transition-shadow", scrolled ? "border-slate-200 shadow-card" : "border-slate-200/70")}>
         <div className="container-page flex h-16 items-center justify-between gap-4">
           <Link to="/" aria-label="EasyMart home"><Logo /></Link>
