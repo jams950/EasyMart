@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { Home, BadgeCheck, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, Eye, FileBarChart, FileText, Gauge, Heart, History, Image, LayoutDashboard, MapPin, MessageSquareText, Package, PlayCircle, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Star, Store, Tags, User, Users, Wallet } from "lucide-react";
+import { Home, BadgeCheck, Map as MapIcon, MapPinned, BarChart3, Bell, Boxes, Building2, ClipboardList, CreditCard, Eye, FileBarChart, FileText, Gauge, Heart, History, Image, LayoutDashboard, MapPin, MessageSquareText, Package, PlayCircle, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Star, Store, Tags, User, Users, Wallet } from "lucide-react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PublicLayout } from "@/layouts/PublicLayout";
 import { DashboardLayout, type NavSection } from "@/layouts/DashboardLayout";
@@ -13,6 +13,8 @@ import * as C from "@/pages/customer/CustomerPages";
 import * as S from "@/pages/customer/ShopPages";
 import { AdminVerification } from "@/pages/admin/AdminVerification";
 import { AdminPayments } from "@/pages/admin/AdminPayments";
+import { AdminDirectory } from "@/pages/admin/AdminDirectory";
+import { StoreMapPage } from "@/pages/public/StoreMap";
 import { OrderReceipt } from "@/pages/Receipt";
 import * as SX from "@/pages/business/SellerExtras";
 import * as B from "@/pages/business/BusinessCore";
@@ -25,7 +27,7 @@ import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 
 const customerNav: NavSection[] = [
   // Cart, notifications, profile and settings also live in the top bar.
-  { title: "Shop", items: [{ to: "/app", label: "Home", icon: Home }, { to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/discover", label: "Discover", icon: PlayCircle }, { to: "/app/stores", label: "Store Directory", icon: Store }] },
+  { title: "Shop", items: [{ to: "/app", label: "Home", icon: Home }, { to: "/app/marketplace", label: "Marketplace", icon: ShoppingBag }, { to: "/app/discover", label: "Discover", icon: PlayCircle }, { to: "/app/stores", label: "Store Directory", icon: Store }, { to: "/app/map", label: "Store Map", icon: MapIcon }] },
   { title: "Orders", items: [{ to: "/app/orders", label: "My Orders", icon: ClipboardList }, { to: "/app/reviews", label: "My Reviews", icon: Star }] },
   { title: "Account", items: [{ to: "/app/wishlist", label: "My Wishlist", icon: Heart }, { to: "/app/following", label: "Followed Stores", icon: Users }, { to: "/app/recent", label: "Recently Viewed", icon: Eye }, { to: "/app/addresses", label: "My Addresses", icon: MapPin }, { to: "/app/notifications", label: "Notifications", icon: Bell }] },
 ];
@@ -54,7 +56,7 @@ const adminNav: NavSection[] = [
   { items: [{ to: "/admin", label: "Admin Dashboard", icon: LayoutDashboard }] },
   { title: "Marketplace", items: [{ to: "/admin/stores", label: "Manage Stores", icon: Store }, { to: "/admin/products", label: "Manage Products", icon: Package }, { to: "/admin/categories", label: "Manage Categories", icon: Tags }, { to: "/admin/orders", label: "Manage Orders", icon: ClipboardList }, { to: "/admin/payments", label: "Payments", icon: CreditCard }, { to: "/admin/inventory", label: "Inventory Management", icon: Boxes }] },
   { title: "People", items: [{ to: "/admin/customers", label: "Manage Customers", icon: Users }, { to: "/admin/accounts", label: "All Accounts", icon: User }] },
-  { title: "Businesses", items: [{ to: "/admin/verification", label: "Verification", icon: BadgeCheck }, { to: "/admin/applications", label: "Applications", icon: ShieldCheck }, { to: "/admin/businesses", label: "Businesses", icon: Building2 }, { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard }] },
+  { title: "Businesses", items: [{ to: "/admin/verification", label: "Verification", icon: BadgeCheck }, { to: "/admin/applications", label: "Applications", icon: ShieldCheck }, { to: "/admin/businesses", label: "Businesses", icon: Building2 }, { to: "/admin/directory", label: "Business Directory", icon: MapPinned }, { to: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard }] },
   { title: "Promotions", items: [{ to: "/admin/banners", label: "Promo Banners", icon: Image }] },
   { title: "Insights", items: [{ to: "/admin/reports", label: "Reports & Exports", icon: FileBarChart }, { to: "/admin/analytics", label: "Platform Analytics", icon: Gauge }, { to: "/admin/revenue", label: "Revenue Reports", icon: Wallet }, { to: "/admin/activity", label: "Activity Logs", icon: FileText }] },
   { title: "System", items: [{ to: "/admin/settings", label: "System Settings", icon: Settings }] },
@@ -74,6 +76,7 @@ export default function App() {
         <Route path="how-it-works" element={<HowItWorks />} />
         <Route path="stores" element={<PublicStores />} />
         <Route path="stores/:id" element={<PublicStoreDetail />} />
+        <Route path="map" element={<StoreMapPage storeBase="/stores" />} />
         <Route path="products" element={<PublicProducts />} />
         <Route path="products/:id" element={<PublicProductDetail />} />
         <Route path="pricing" element={<Pricing />} />
@@ -102,6 +105,7 @@ export default function App() {
           <Route path="categories" element={<C.CustomerCategories />} />
           <Route path="stores" element={<C.CustomerStores />} />
           <Route path="stores/:id" element={<C.CustomerStore />} />
+          <Route path="map" element={<StoreMapPage storeBase="/app/stores" />} />
           <Route path="cart" element={<S.CartPage />} />
           <Route path="checkout" element={<S.CheckoutPage />} />
           <Route path="orders" element={<C.MyOrders />} />
@@ -155,6 +159,7 @@ export default function App() {
           <Route path="applications" element={<A.AdminApplications />} />
           <Route path="verification" element={<AdminVerification />} />
           <Route path="businesses" element={<A.AdminBusinesses />} />
+          <Route path="directory" element={<AdminDirectory />} />
           <Route path="stores" element={<A.AdminStores />} />
           <Route path="customers" element={<A.AdminCustomers />} />
           <Route path="accounts" element={<A.AdminAccounts />} />

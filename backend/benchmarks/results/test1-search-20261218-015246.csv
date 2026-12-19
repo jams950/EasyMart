@@ -1,0 +1,5 @@
+mode,workers,median_ms,mean_ms,stdev_ms,speedup,efficiency,throughput_queries_per_s,throughput_stores_per_s,db_ms_total,cpu_ms_total,system_cpu_pct,hits,results_match_sequential
+sequential,1,31304.427,35981.094,10711.699,1.0,1.0,0.03,2.0,1861.729,23747.851,43.1,56,True
+parallel,2,21538.456,21363.362,3706.774,1.453,0.727,0.05,3.0,4276.669,50581.21,55.8,56,True
+parallel,4,16734.682,16450.865,1517.122,1.871,0.468,0.06,3.8,4497.78,57384.324,65.5,56,True
+parallel,8,15637.78,16223.949,2447.151,2.002,0.25,0.06,4.1,7291.706,98352.274,66.5,56,True

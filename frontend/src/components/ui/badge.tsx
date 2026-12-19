@@ -26,11 +26,16 @@ const STATUS_TONES: Record<string, Tone> = {
   reserved: "blue", released: "gray", committed: "green", expired: "gray", failed: "red",
   simulated_paid: "green", unpaid: "amber", refunded_simulated: "gray", void: "gray",
   paid: "green", awaiting_payment: "amber", pending_verification: "violet", payment_rejected: "red", refund_pending: "amber",
+  // Business directory
+  verified: "green", partially_verified: "blue", unverified: "gray", not_found: "red",
+  operating: "green", temporarily_closed: "amber", permanently_closed: "red", unknown: "gray",
 };
 
 const LABELS: Record<string, string> = { in_stock: "Available", low_stock: "Low stock", out_of_stock: "Out of stock", unavailable: "Temporarily unavailable", changes_requested: "New photo needed", simulated_paid: "Paid (sample data)", refunded_simulated: "Refunded (sample data)", void: "Not paid · order closed",
   paid: "Paid", awaiting_payment: "Awaiting payment", pending_verification: "Checking payment", payment_rejected: "Payment not found",
-  refund_pending: "Refund due", unpaid: "Pay on delivery", expired: "Expired" };
+  refund_pending: "Refund due", unpaid: "Pay on delivery", expired: "Expired",
+  verified: "Verified", partially_verified: "Partially verified", unverified: "Unverified", not_found: "Not found",
+  operating: "Operating", temporarily_closed: "Temporarily closed", permanently_closed: "Permanently closed", unknown: "Status unknown" };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const tone = STATUS_TONES[status] ?? "gray";

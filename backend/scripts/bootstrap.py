@@ -48,6 +48,9 @@ def main() -> None:
         from scripts import seed_benchmark
         seed_benchmark.main(stores=64, listings=500)
     link_product_photos()
+    # Biliran business directory: idempotent, never overwrites admin edits.
+    from scripts import seed_directory
+    seed_directory.main()
 
 
 if __name__ == "__main__":

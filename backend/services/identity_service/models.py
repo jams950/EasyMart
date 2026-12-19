@@ -198,3 +198,64 @@ class CustomerAddress(TimestampMixin, Base):
     street: Mapped[str] = mapped_column(String(200), nullable=False)
     landmark: Mapped[str | None] = mapped_column(String(200))
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+DIRECTORY_CATEGORIES = ("mall", "supermarket", "grocery", "public_market", "pharmacy", "hardware", "construction",
+                        "general_merchandise", "other")
+DIRECTORY_VERIFICATION = ("verified", "partially_verified", "unverified", "not_found")
+DIRECTORY_OPERATING = ("operating", "temporarily_closed", "permanently_closed", "unknown")
+DIRECTORY_REVIEW = ("pending", "approved", "rejected")
+
+
+def _in(col: str, values: tuple[str, ...]) -> str:
+    return f"{col} in (" + ",".join(f"'{v}'" for v in values) + ")"
+
+
+class DirectoryListing(TimestampMixin, Base):
+    """A local business in the Biliran directory and store map.
+
+    Not an EasyMart account: a listing is information about a place (name, category, location), shown on the
+    public map once an admin approves it. It can be linked to a registered EasyMart store (linked_store_id)
+    when that business joins. Coordinates are stored only when they come from a traceable source (OpenStreetMap)
+    or were placed by an admin; never guessed or set to a town centre.
+    """
+
+    __tablename__ = "directory_listings"
+    __table_args__ = (
+        CheckConstraint(_in("category", DIRECTORY_CATEGORIES), name="ck_dir_category"),
+        CheckConstraint(_in("verification_status", DIRECTORY_VERIFICATION), name="ck_dir_verification"),
+        CheckConstraint(_in("image_verification_status", DIRECTORY_VERIFICATION), name="ck_dir_image_verification"),
+        CheckConstraint(_in("operating_status", DIRECTORY_OPERATING), name="ck_dir_operating"),
+        CheckConstraint(_in("review_status", DIRECTORY_REVIEW), name="ck_dir_review"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_dir_coords_pair"),
+        CheckConstraint("latitude IS NULL OR (latitude BETWEEN 11.3 AND 11.9 AND longitude BETWEEN 124.2 AND 124.7)",
+                        name="ck_dir_coords_biliran"),
+        UniqueConstraint("source_ref", name="uq_dir_source_ref"),
+        S,
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    also_known_as: Mapped[str | None] = mapped_column(String(150))
+    category: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    municipality: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    barangay: Mapped[str | None] = mapped_column(String(100))
+    address: Mapped[str] = mapped_column(String(300), nullable=False)
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 7))
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 7))
+    logo_url: Mapped[str | None] = mapped_column(String(500))
+    storefront_url: Mapped[str | None] = mapped_column(String(500))
+    logo_source_url: Mapped[str | None] = mapped_column(String(500))
+    storefront_source_url: Mapped[str | None] = mapped_column(String(500))
+    verification_status: Mapped[str] = mapped_column(String(20), nullable=False, default="unverified")
+    image_verification_status: Mapped[str] = mapped_column(String(20), nullable=False, default="not_found")
+    operating_status: Mapped[str] = mapped_column(String(20), nullable=False, default="unknown")
+    review_status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="admin")  # osm | research_list | admin
+    source_ref: Mapped[str | None] = mapped_column(String(60))  # e.g. "node/123" for OpenStreetMap
+    linked_store_id: Mapped[int | None] = mapped_column(ForeignKey("identity.stores.id", ondelete="SET NULL"))
+    remarks: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    linked_store: Mapped["Store | None"] = relationship()

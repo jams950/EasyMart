@@ -1,0 +1,445 @@
+{
+  "generated_at": "2026-12-18T01:52:46",
+  "query": "premium coffee",
+  "repeats": 7,
+  "test1": {
+    "query": "premium coffee",
+    "stores": 64,
+    "repeats": 7,
+    "listings_per_run": 32000,
+    "machine": {
+      "logical_cpus": 4,
+      "usable_cpus": 4,
+      "total_memory_gb": 8.3
+    },
+    "formulas": {
+      "speedup": "T_sequential / T_parallel (medians)",
+      "efficiency": "speedup / workers"
+    },
+    "rows": [
+      {
+        "mode": "sequential",
+        "workers": 1,
+        "times_ms": [
+          30264.894,
+          54931.855,
+          49817.105,
+          33000.894,
+          31304.427,
+          26883.798,
+          25664.683
+        ],
+        "median_ms": 31304.427,
+        "mean_ms": 35981.094,
+        "stdev_ms": 10711.699,
+        "min_ms": 25664.683,
+        "db_ms_total": 1861.729,
+        "cpu_ms_total": 23747.851,
+        "system_cpu_utilization_pct": 43.1,
+        "rss_mb_api_process": 77.6,
+        "hits": 56,
+        "listings_scanned": 32000,
+        "distinct_worker_pids": 1,
+        "speedup": 1.0,
+        "efficiency": 1.0,
+        "throughput_stores_per_s": 2.0,
+        "throughput_queries_per_s": 0.03,
+        "results_match_sequential": true
+      },
+      {
+        "mode": "parallel",
+        "workers": 2,
+        "times_ms": [
+          15460.806,
+          23617.66,
+          22577.495,
+          17431.447,
+          21538.456,
+          21286.256,
+          27631.415
+        ],
+        "median_ms": 21538.456,
+        "mean_ms": 21363.362,
+        "stdev_ms": 3706.774,
+        "min_ms": 15460.806,
+        "db_ms_total": 4276.669,
+        "cpu_ms_total": 50581.21,
+        "system_cpu_utilization_pct": 55.8,
+        "rss_mb_api_process": 77.8,
+        "hits": 56,
+        "listings_scanned": 32000,
+        "distinct_worker_pids": 2,
+        "speedup": 1.453,
+        "efficiency": 0.727,
+        "throughput_stores_per_s": 3.0,
+        "throughput_queries_per_s": 0.05,
+        "results_match_sequential": true
+      },
+      {
+        "mode": "parallel",
+        "workers": 4,
+        "times_ms": [
+          18116.795,
+          17726.945,
+          13486.254,
+          16734.682,
+          15505.065,
+          17717.701,
+          15868.611
+        ],
+        "median_ms": 16734.682,
+        "mean_ms": 16450.865,
+        "stdev_ms": 1517.122,
+        "min_ms": 13486.254,
+        "db_ms_total": 4497.78,
+        "cpu_ms_total": 57384.324,
+        "system_cpu_utilization_pct": 65.5,
+        "rss_mb_api_process": 77.9,
+        "hits": 56,
+        "listings_scanned": 32000,
+        "distinct_worker_pids": 4,
+        "speedup": 1.871,
+        "efficiency": 0.468,
+        "throughput_stores_per_s": 3.8,
+        "throughput_queries_per_s": 0.06,
+        "results_match_sequential": true
+      },
+      {
+        "mode": "parallel",
+        "workers": 8,
+        "times_ms": [
+          18075.487,
+          15637.78,
+          12982.748,
+          15123.47,
+          16675.635,
+          20911.411,
+          14161.109
+        ],
+        "median_ms": 15637.78,
+        "mean_ms": 16223.949,
+        "stdev_ms": 2447.151,
+        "min_ms": 12982.748,
+        "db_ms_total": 7291.706,
+        "cpu_ms_total": 98352.274,
+        "system_cpu_utilization_pct": 66.5,
+        "rss_mb_api_process": 78.0,
+        "hits": 56,
+        "listings_scanned": 32000,
+        "distinct_worker_pids": 8,
+        "speedup": 2.002,
+        "efficiency": 0.25,
+        "throughput_stores_per_s": 4.1,
+        "throughput_queries_per_s": 0.06,
+        "results_match_sequential": true
+      }
+    ],
+    "id": 1
+  },
+  "test5": [
+    {
+      "query": "premium coffee",
+      "stores": 8,
+      "repeats": 7,
+      "listings_per_run": 4000,
+      "machine": {
+        "logical_cpus": 4,
+        "usable_cpus": 4,
+        "total_memory_gb": 8.3
+      },
+      "formulas": {
+        "speedup": "T_sequential / T_parallel (medians)",
+        "efficiency": "speedup / workers"
+      },
+      "rows": [
+        {
+          "mode": "sequential",
+          "workers": 1,
+          "times_ms": [
+            4464.058,
+            3359.052,
+            5664.99,
+            2571.142,
+            1717.662,
+            3004.29,
+            6237.294
+          ],
+          "median_ms": 3359.052,
+          "mean_ms": 3859.784,
+          "stdev_ms": 1535.688,
+          "min_ms": 1717.662,
+          "db_ms_total": 492.045,
+          "cpu_ms_total": 5719.038,
+          "system_cpu_utilization_pct": 42.3,
+          "rss_mb_api_process": 78.0,
+          "hits": 5,
+          "listings_scanned": 4000,
+          "distinct_worker_pids": 1,
+          "speedup": 1.0,
+          "efficiency": 1.0,
+          "throughput_stores_per_s": 2.4,
+          "throughput_queries_per_s": 0.3,
+          "results_match_sequential": true
+        },
+        {
+          "mode": "parallel",
+          "workers": 8,
+          "times_ms": [
+            1363.207,
+            1883.189,
+            3035.938,
+            1827.275,
+            1758.244,
+            1948.637,
+            2245.222
+          ],
+          "median_ms": 1883.189,
+          "mean_ms": 2008.816,
+          "stdev_ms": 484.447,
+          "min_ms": 1363.207,
+          "db_ms_total": 867.47,
+          "cpu_ms_total": 14963.336,
+          "system_cpu_utilization_pct": 63.9,
+          "rss_mb_api_process": 78.0,
+          "hits": 5,
+          "listings_scanned": 4000,
+          "distinct_worker_pids": 8,
+          "speedup": 1.784,
+          "efficiency": 0.223,
+          "throughput_stores_per_s": 4.2,
+          "throughput_queries_per_s": 0.53,
+          "results_match_sequential": true
+        }
+      ],
+      "id": 2
+    },
+    {
+      "query": "premium coffee",
+      "stores": 16,
+      "repeats": 7,
+      "listings_per_run": 8000,
+      "machine": {
+        "logical_cpus": 4,
+        "usable_cpus": 4,
+        "total_memory_gb": 8.3
+      },
+      "formulas": {
+        "speedup": "T_sequential / T_parallel (medians)",
+        "efficiency": "speedup / workers"
+      },
+      "rows": [
+        {
+          "mode": "sequential",
+          "workers": 1,
+          "times_ms": [
+            7961.475,
+            6771.27,
+            11377.828,
+            9445.646,
+            4413.369,
+            6857.816,
+            9113.834
+          ],
+          "median_ms": 7961.475,
+          "mean_ms": 7991.605,
+          "stdev_ms": 2084.621,
+          "min_ms": 4413.369,
+          "db_ms_total": 712.922,
+          "cpu_ms_total": 8379.496,
+          "system_cpu_utilization_pct": 42.0,
+          "rss_mb_api_process": 78.0,
+          "hits": 12,
+          "listings_scanned": 8000,
+          "distinct_worker_pids": 1,
+          "speedup": 1.0,
+          "efficiency": 1.0,
+          "throughput_stores_per_s": 2.0,
+          "throughput_queries_per_s": 0.13,
+          "results_match_sequential": true
+        },
+        {
+          "mode": "parallel",
+          "workers": 8,
+          "times_ms": [
+            3750.408,
+            4350.701,
+            3886.859,
+            2876.692,
+            3695.075,
+            3750.164,
+            5484.856
+          ],
+          "median_ms": 3750.408,
+          "mean_ms": 3970.679,
+          "stdev_ms": 738.153,
+          "min_ms": 2876.692,
+          "db_ms_total": 2815.117,
+          "cpu_ms_total": 37705.645,
+          "system_cpu_utilization_pct": 67.5,
+          "rss_mb_api_process": 78.0,
+          "hits": 12,
+          "listings_scanned": 8000,
+          "distinct_worker_pids": 8,
+          "speedup": 2.123,
+          "efficiency": 0.265,
+          "throughput_stores_per_s": 4.3,
+          "throughput_queries_per_s": 0.27,
+          "results_match_sequential": true
+        }
+      ],
+      "id": 3
+    },
+    {
+      "query": "premium coffee",
+      "stores": 32,
+      "repeats": 7,
+      "listings_per_run": 16000,
+      "machine": {
+        "logical_cpus": 4,
+        "usable_cpus": 4,
+        "total_memory_gb": 8.3
+      },
+      "formulas": {
+        "speedup": "T_sequential / T_parallel (medians)",
+        "efficiency": "speedup / workers"
+      },
+      "rows": [
+        {
+          "mode": "sequential",
+          "workers": 1,
+          "times_ms": [
+            14463.863,
+            14936.289,
+            16426.889,
+            25165.856,
+            12237.432,
+            13092.984,
+            13745.899
+          ],
+          "median_ms": 14463.863,
+          "mean_ms": 15724.173,
+          "stdev_ms": 4050.44,
+          "min_ms": 12237.432,
+          "db_ms_total": 933.67,
+          "cpu_ms_total": 12771.074,
+          "system_cpu_utilization_pct": 46.4,
+          "rss_mb_api_process": 78.0,
+          "hits": 28,
+          "listings_scanned": 16000,
+          "distinct_worker_pids": 1,
+          "speedup": 1.0,
+          "efficiency": 1.0,
+          "throughput_stores_per_s": 2.2,
+          "throughput_queries_per_s": 0.07,
+          "results_match_sequential": true
+        },
+        {
+          "mode": "parallel",
+          "workers": 8,
+          "times_ms": [
+            9610.676,
+            7519.136,
+            8365.897,
+            12168.86,
+            13665.666,
+            12256.643,
+            14084.319
+          ],
+          "median_ms": 12168.86,
+          "mean_ms": 11095.885,
+          "stdev_ms": 2404.904,
+          "min_ms": 7519.136,
+          "db_ms_total": 6161.222,
+          "cpu_ms_total": 101711.11,
+          "system_cpu_utilization_pct": 56.2,
+          "rss_mb_api_process": 78.0,
+          "hits": 28,
+          "listings_scanned": 16000,
+          "distinct_worker_pids": 8,
+          "speedup": 1.189,
+          "efficiency": 0.149,
+          "throughput_stores_per_s": 2.6,
+          "throughput_queries_per_s": 0.08,
+          "results_match_sequential": true
+        }
+      ],
+      "id": 4
+    },
+    {
+      "query": "premium coffee",
+      "stores": 64,
+      "repeats": 7,
+      "listings_per_run": 32000,
+      "machine": {
+        "logical_cpus": 4,
+        "usable_cpus": 4,
+        "total_memory_gb": 8.3
+      },
+      "formulas": {
+        "speedup": "T_sequential / T_parallel (medians)",
+        "efficiency": "speedup / workers"
+      },
+      "rows": [
+        {
+          "mode": "sequential",
+          "workers": 1,
+          "times_ms": [
+            44735.941,
+            52306.378,
+            49924.509,
+            34439.104,
+            34029.527,
+            35243.816,
+            28391.34
+          ],
+          "median_ms": 35243.816,
+          "mean_ms": 39867.231,
+          "stdev_ms": 8419.374,
+          "min_ms": 28391.34,
+          "db_ms_total": 2260.283,
+          "cpu_ms_total": 26078.293,
+          "system_cpu_utilization_pct": 41.9,
+          "rss_mb_api_process": 78.0,
+          "hits": 56,
+          "listings_scanned": 32000,
+          "distinct_worker_pids": 1,
+          "speedup": 1.0,
+          "efficiency": 1.0,
+          "throughput_stores_per_s": 1.8,
+          "throughput_queries_per_s": 0.03,
+          "results_match_sequential": true
+        },
+        {
+          "mode": "parallel",
+          "workers": 8,
+          "times_ms": [
+            16365.403,
+            20805.835,
+            21762.286,
+            22280.92,
+            25387.39,
+            26508.55,
+            25814.36
+          ],
+          "median_ms": 22280.92,
+          "mean_ms": 22703.535,
+          "stdev_ms": 3299.268,
+          "min_ms": 16365.403,
+          "db_ms_total": 12047.103,
+          "cpu_ms_total": 185114.262,
+          "system_cpu_utilization_pct": 54.7,
+          "rss_mb_api_process": 78.0,
+          "hits": 56,
+          "listings_scanned": 32000,
+          "distinct_worker_pids": 8,
+          "speedup": 1.582,
+          "efficiency": 0.198,
+          "throughput_stores_per_s": 2.9,
+          "throughput_queries_per_s": 0.04,
+          "results_match_sequential": true
+        }
+      ],
+      "id": 5
+    }
+  ]
+}

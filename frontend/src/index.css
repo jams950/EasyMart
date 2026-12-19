@@ -79,3 +79,17 @@
   .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; box-shadow: none !important; }
   .no-print { display: none !important; }
 }
+
+/* Biliran store map markers (Leaflet divIcons) */
+.easymart-marker { background: none; border: 0; }
+.em-pin {
+  display: grid; place-items: center; border-radius: 9999px 9999px 9999px 2px; transform: rotate(-45deg);
+  background: #059669; border: 2px solid #fff; box-shadow: 0 2px 6px rgb(6 78 59 / .35);
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+.em-pin > svg { transform: rotate(45deg); }
+.em-pin--on { background: #064E3B; box-shadow: 0 0 0 4px rgb(16 185 129 / .35), 0 4px 10px rgb(6 78 59 / .45); }
+.em-me { display: block; width: 18px; height: 18px; border-radius: 9999px; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgb(37 99 235 / .25); }
+.leaflet-container { font-family: inherit; z-index: 0; }
+.leaflet-popup-content { margin: 12px; }
+.leaflet-popup-content-wrapper { border-radius: 14px; }

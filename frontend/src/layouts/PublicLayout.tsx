@@ -8,7 +8,7 @@ import { cn } from "@/utils/format";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
-  { to: "/", label: "Home", end: true }, { to: "/shop", label: "Shop" }, { to: "/stores", label: "Explore Stores" }, { to: "/products", label: "Products" },
+  { to: "/", label: "Home", end: true }, { to: "/shop", label: "Shop" }, { to: "/stores", label: "Explore Stores" }, { to: "/map", label: "Store Map" }, { to: "/products", label: "Products" },
   { to: "/how-it-works", label: "How It Works" }, { to: "/pricing", label: "Pricing" },
 ];
 
